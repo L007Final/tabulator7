@@ -395,10 +395,18 @@ export default class SelectRange extends Module {
 	
 	renderCell(cell) {
 		var el = cell.getElement(),
-		rangeIdx = this.ranges.findIndex((range) => range.occupies(cell));
+		rangeIdx = this.ranges.findIndex((range) => range.occupies(cell)),
+		bounds = this.mergeBounds(cell.row, cell.column),
+		onlyCell;
+
+		if(bounds){
+			onlyCell = this.ranges.length === 1 && this.ranges[0].rect.equals(bounds);
+		}else{
+			onlyCell = this.ranges.length === 1 && this.ranges[0].atTopLeft(cell) && this.ranges[0].atBottomRight(cell);
+		}
 		
 		el.classList.toggle("tabulator-range-selected", rangeIdx !== -1);
-		el.classList.toggle("tabulator-range-only-cell-selected", this.ranges.length === 1 && this.ranges[0].atTopLeft(cell) &&	this.ranges[0].atBottomRight(cell));
+		el.classList.toggle("tabulator-range-only-cell-selected", onlyCell);
 		
 		el.dataset.range = rangeIdx;
 	}
@@ -513,7 +521,7 @@ export default class SelectRange extends Module {
 	
 	navigate(jump, expand, dir) {
 		var moved = false,
-		range, rangeEdge, prevRect, nextRow, nextCol, row, column,
+		range, rangeEdge, prevRect, nextRow, nextCol, row, column, bounds,
 		rowRect, rowManagerRect, columnRect, columnManagerRect;
 		
 		// Don't navigate while editing
@@ -561,6 +569,18 @@ export default class SelectRange extends Module {
 					return;
 				}
 			}
+
+			if(expand){
+				nextRow = range.end.row > range.start.row || (range.end.row === range.start.row && dir === "down") ? range.rect.bottom : range.rect.top;
+				nextCol = range.end.col > range.start.col || (range.end.col === range.start.col && dir === "right") ? range.rect.right : range.rect.left;
+			}
+
+			bounds = this.mergeBounds(this.getRowByRangePos(nextRow), this.getColumnByRangePos(nextCol));
+
+			if(bounds){
+				nextRow = dir === "up" ? bounds.top : (dir === "down" ? bounds.bottom : nextRow);
+				nextCol = dir === "left" ? bounds.left : (dir === "right" ? bounds.right : nextCol);
+			}
 			
 			switch(dir){
 				case "left":
@@ -581,8 +601,15 @@ export default class SelectRange extends Module {
 		if(this.rowHeader && nextCol === 0) {
 			nextCol = 1;
 		}
-		
+
 		if(!expand){
+			bounds = this.mergeBounds(this.getRowByRangePos(nextRow), this.getColumnByRangePos(nextCol));
+
+			if(bounds){
+				nextRow = bounds.top;
+				nextCol = bounds.left;
+			}
+
 			range.setStart(nextRow, nextCol);
 		}
 		
@@ -906,7 +933,7 @@ export default class SelectRange extends Module {
 	}
 	
 	layoutRanges() {
-		var activeCell, activeCellEl, activeRowEl;
+		var activeCell, activeCellEl, activeRowEl, lastRowEl, bounds;
 		
 		if (!this.table.initialized) {
 			return;
@@ -916,6 +943,14 @@ export default class SelectRange extends Module {
 		
 		if (!activeCell) {
 			return;
+		}
+
+		bounds = this.mergeBounds(activeCell.row, activeCell.column);
+		lastRowEl = activeCell.row.getElement();
+
+		if(bounds){
+			activeCell = this.getCell(bounds.top, bounds.left);
+			lastRowEl = this.getRowByRangePos(bounds.bottom).getElement();
 		}
 
 		activeCellEl = activeCell.getElement();
@@ -929,7 +964,7 @@ export default class SelectRange extends Module {
 
 		this.activeRangeCellElement.style.top =	activeRowEl.offsetTop + "px";
 		this.activeRangeCellElement.style.width = activeCellEl.offsetWidth + "px";
-		this.activeRangeCellElement.style.height =  activeRowEl.offsetHeight  + "px";
+		this.activeRangeCellElement.style.height = Math.max(lastRowEl.offsetTop + lastRowEl.offsetHeight - activeRowEl.offsetTop, activeRowEl.offsetHeight, activeCellEl.offsetHeight) + "px";
 		
 		this.ranges.forEach((range) => range.layout());
 		
@@ -960,6 +995,10 @@ export default class SelectRange extends Module {
 		return row ? row.getCells(false, true).filter((cell) => cell.column.visible)[colIdx] : null;
 	}
 	
+	
+	mergeBounds(row, column) {
+		return row && column ? this.chain("range-merge-bounds", [row, column], null, null) : null;
+	}
 	
 	getActiveCell() {
 		if(!this.activeRange) return;

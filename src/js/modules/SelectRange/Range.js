@@ -164,6 +164,8 @@ export default class Range extends CoreFeature{
 		this.rect.bottom = Math.max(this.start.row, this.end.row);
 		this.rect.left = Math.min(this.start.col, this.end.col);
 		this.rect.right = Math.max(this.start.col, this.end.col);
+
+		this.dispatch("range-bounds", this.rect);
 		
 		if(this.initialized){
 			if(!this.skipEvents){
@@ -394,7 +396,7 @@ export default class Range extends CoreFeature{
 					|| this.table.modules.edit.allowEdit(cell);
 				let newValue = oldValue;
 
-				if(editable && field && colIndex < rowValues.length){
+				if(editable && field && rowValues && colIndex < rowValues.length){
 					newValue = rowValues[colIndex];
 					
 					// Same check updateData uses, so unchanged cells aren't reported

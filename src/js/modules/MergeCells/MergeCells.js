@@ -1,4 +1,5 @@
 import Module from '../../core/Module.js';
+import Rect from '../../core/tools/Rect.js';
 
 export default class MergeCells extends Module{
 
@@ -47,6 +48,8 @@ export default class MergeCells extends Module{
 		this.subscribe("cell-value-updated", this.refreshAutoMerges.bind(this));
 		this.subscribe("row-data-changed", this.refreshAutoMerges.bind(this));
 		this.subscribe("edit-blocked", this.isCellCovered.bind(this));
+		this.subscribe("range-bounds", this.expandRangeBounds.bind(this));
+		this.subscribe("range-merge-bounds", this.rangeMergeBounds.bind(this));
 		this.subscribe("column-width", this.columnWidthChanged.bind(this));
 		this.subscribe("column-show", this.refresh.bind(this));
 		this.subscribe("column-hide", this.refresh.bind(this));
@@ -169,6 +172,54 @@ export default class MergeCells extends Module{
 		var merge = this.findMerge(cell.row, cell.column);
 
 		return !!merge && !(merge.row === cell.row && merge.column === cell.column);
+	}
+
+	mergeRangeRect(merge, columns){
+		return new Rect(
+			merge.row.position - 1,
+			merge.rows[merge.rows.length - 1].position - 1,
+			columns.indexOf(merge.columns[0]),
+			columns.indexOf(merge.columns[merge.columns.length - 1]),
+		);
+	}
+
+	rangeMergeBounds(row, column){
+		var merge;
+
+		this.validate();
+
+		merge = this.findMerge(row, column);
+
+		return merge ? this.mergeRangeRect(merge, this.table.columnManager.getVisibleColumnsByIndex()) : null;
+	}
+
+	expandRangeBounds(rect){
+		var columns, bounds, expanded;
+
+		this.validate();
+
+		if(!this.merges.length){
+			return;
+		}
+
+		columns = this.table.columnManager.getVisibleColumnsByIndex();
+		bounds = this.merges.map(merge => this.mergeRangeRect(merge, columns));
+
+		do{
+			expanded = false;
+
+			bounds.forEach((merge) => {
+				if(merge.top <= rect.bottom && merge.bottom >= rect.top && merge.left <= rect.right && merge.right >= rect.left){
+					if(merge.top < rect.top || merge.bottom > rect.bottom || merge.left < rect.left || merge.right > rect.right){
+						rect.top = Math.min(rect.top, merge.top);
+						rect.bottom = Math.max(rect.bottom, merge.bottom);
+						rect.left = Math.min(rect.left, merge.left);
+						rect.right = Math.max(rect.right, merge.right);
+						expanded = true;
+					}
+				}
+			});
+		}while(expanded);
 	}
 
 	invalidate(){
