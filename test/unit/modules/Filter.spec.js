@@ -159,3 +159,16 @@ describe("Filter module", () => {
         expect(names).toContain("Mark");
     });
 });
+describe("Filter module - smart filter empty value searches", () => {
+    const smart = (search, value) => Filter.filters.smart(search, value, {}, {});
+
+    it("treats undefined as an empty value", () => {
+        expect(smart(".", undefined)).toBe(false);
+        expect(smart("!", undefined)).toBe(true);
+    });
+
+    it("treats 0 as a non empty value", () => {
+        expect(smart(".", 0)).toBe(true);
+        expect(smart("!", 0)).toBe(false);
+    });
+});

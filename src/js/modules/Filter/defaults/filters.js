@@ -112,9 +112,9 @@ export default {
 		const search = filterVal.trim();
 
 		// searching . returns all non-empty cells
-		if (search === ".") return !(rowVal === null || rowVal == "");
+		if (search === ".") return !(rowVal === null || typeof rowVal === "undefined" || rowVal === "");
 		// searching ! returns all empty cells
-		if (search === "!") return rowVal === null || rowVal == "";
+		if (search === "!") return rowVal === null || typeof rowVal === "undefined" || rowVal === "";
 		
 		// number comparisons - use existing filters
 		if (search.indexOf("<=") === 0)
