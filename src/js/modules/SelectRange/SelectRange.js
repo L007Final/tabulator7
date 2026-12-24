@@ -570,6 +570,11 @@ export default class SelectRange extends Module {
 				}
 			}
 
+			if(expand){
+				nextRow = range.end.row > range.start.row || (range.end.row === range.start.row && dir === "down") ? range.rect.bottom : range.rect.top;
+				nextCol = range.end.col > range.start.col || (range.end.col === range.start.col && dir === "right") ? range.rect.right : range.rect.left;
+			}
+
 			bounds = this.mergeBounds(this.getRowByRangePos(nextRow), this.getColumnByRangePos(nextCol));
 
 			if(bounds){
@@ -596,8 +601,15 @@ export default class SelectRange extends Module {
 		if(this.rowHeader && nextCol === 0) {
 			nextCol = 1;
 		}
-		
+
 		if(!expand){
+			bounds = this.mergeBounds(this.getRowByRangePos(nextRow), this.getColumnByRangePos(nextCol));
+
+			if(bounds){
+				nextRow = bounds.top;
+				nextCol = bounds.left;
+			}
+
 			range.setStart(nextRow, nextCol);
 		}
 		
@@ -952,7 +964,7 @@ export default class SelectRange extends Module {
 
 		this.activeRangeCellElement.style.top =	activeRowEl.offsetTop + "px";
 		this.activeRangeCellElement.style.width = activeCellEl.offsetWidth + "px";
-		this.activeRangeCellElement.style.height = Math.max(lastRowEl.offsetTop + lastRowEl.offsetHeight - activeRowEl.offsetTop, activeRowEl.offsetHeight) + "px";
+		this.activeRangeCellElement.style.height = Math.max(lastRowEl.offsetTop + lastRowEl.offsetHeight - activeRowEl.offsetTop, activeRowEl.offsetHeight, activeCellEl.offsetHeight) + "px";
 		
 		this.ranges.forEach((range) => range.layout());
 		

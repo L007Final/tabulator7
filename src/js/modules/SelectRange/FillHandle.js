@@ -103,6 +103,7 @@ export default class FillHandle extends CoreFeature {
 			this.source,
 			this.pointerRow,
 			this.pointerCol,
+			range.rect,
 		);
 
 		range.setData(data);
@@ -116,9 +117,9 @@ export default class FillHandle extends CoreFeature {
 	 * @param {Rect} source
 	 * @param {number} pointerRow
 	 * @param {number} pointerCol
+	 * @param {Rect} [target]
 	 */
-	buildFillData(source, pointerRow, pointerCol) {
-		const target = FillHandle.extendAlongAxis(source, pointerRow, pointerCol);
+	buildFillData(source, pointerRow, pointerCol, target = FillHandle.extendAlongAxis(source, pointerRow, pointerCol)) {
 		const height = source.bottom - source.top + 1;
 		const width = source.right - source.left + 1;
 

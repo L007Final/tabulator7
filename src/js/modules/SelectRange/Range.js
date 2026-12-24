@@ -396,7 +396,7 @@ export default class Range extends CoreFeature{
 					|| this.table.modules.edit.allowEdit(cell);
 				let newValue = oldValue;
 
-				if(editable && field && colIndex < rowValues.length){
+				if(editable && field && rowValues && colIndex < rowValues.length){
 					newValue = rowValues[colIndex];
 					
 					// Same check updateData uses, so unchanged cells aren't reported

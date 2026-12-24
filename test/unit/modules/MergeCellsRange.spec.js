@@ -139,6 +139,60 @@ describe("MergeCells with range selection", () => {
 		expect(rangeFields(selectRange.activeRange.getComponent())).toEqual(["city", "sales"]);
 	});
 
+	test("moving into a merge makes its first cell the active cell", async () => {
+		table = await buildTable();
+
+		const selectRange = table.modules.selectRange;
+
+		await addRange(table, table.getRow(3).getCell("sales"));
+
+		selectRange.navigate(false, false, "up");
+
+		expect(selectRange.getActiveCell()).toBe(table.getRow(1).getCell("city")._cell);
+	});
+
+	test("extending a range steps over a merge on its moving edge", async () => {
+		table = await buildTable({
+			mergeCells: [{row: 1, column: "region", colSpan: 3}],
+		});
+
+		const selectRange = table.modules.selectRange;
+
+		await addRange(table, table.getRow(1).getCell("id"), table.getRow(2).getCell("region"));
+
+		expect(rangeFields(selectRange.activeRange.getComponent())).toEqual(["id", "region", "city", "sales"]);
+
+		selectRange.navigate(false, true, "down");
+
+		expect(rangeIds(selectRange.activeRange.getComponent())).toEqual([1, 2, 3]);
+		expect(rangeFields(selectRange.activeRange.getComponent())).toEqual(["id", "region", "city", "sales"]);
+	});
+
+	test("filling into a merge fills every row it grows to cover", async () => {
+		table = await buildTable({
+			columns: [
+				{title: "ID", field: "id", width: 100},
+				{title: "Region", field: "region", width: 100, editor: "input"},
+				{title: "City", field: "city", width: 100, editor: "input"},
+				{title: "Sales", field: "sales", width: 100},
+			],
+			mergeCells: [{row: 1, column: "city", rowSpan: 2}],
+			selectableRangeFill: true,
+		});
+
+		const range = table.addRange(table.getRow(1).getCell("region"), table.getRow(1).getCell("city"));
+
+		await new Promise(resolve => setTimeout(resolve));
+
+		const fillHandle = table.modules.selectRange.fillHandle;
+		const data = fillHandle.buildFillData(range.rect.clone(), 0, 1, range.rect);
+
+		expect(data.length).toBe(2);
+		expect(() => range.setData([["West", "Hull"]])).not.toThrow();
+		expect(table.getRow(1).getData().city).toBe("Hull");
+		expect(table.getRow(2).getData().city).toBe("York");
+	});
+
 	test("copying a merged range keeps the merge in the html and blanks covered cells in the text", async () => {
 		table = await buildTable({clipboard: true, clipboardCopyRowRange: "range"});
 
