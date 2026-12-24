@@ -1,0 +1,95 @@
+import TabulatorFull from "../../../src/js/core/TabulatorFull.js";
+
+const fakeXLSX = {
+	utils: {
+		book_new: () => ({}),
+		sheet_add_aoa: (worksheet, rows) => {
+			worksheet.rows = rows;
+		},
+		encode_range: range => range,
+	},
+};
+
+const buildTable = async (options = {}) => {
+	document.body.innerHTML = '<div id="test-table"></div>';
+
+	const table = new TabulatorFull("#test-table", {
+		data: [
+			{id: 1, name: "Alice", age: 30},
+			{id: 2, name: "Bob", age: 40},
+		],
+		columns: [
+			{title: "ID", field: "id"},
+			{title: "Name", field: "name"},
+			{title: "Age", field: "age"},
+		],
+		dependencies: {XLSX: fakeXLSX},
+		...options,
+	});
+
+	await new Promise(resolve => table.on("tableBuilt", resolve));
+
+	return table;
+};
+
+const xlsxSheet = (table) => {
+	let sheet;
+
+	table.modules.download.download("xlsx", "", {sheetOnly: true}, "active", (data) => {
+		sheet = data;
+	});
+
+	return sheet;
+};
+
+describe("Export integration", () => {
+	let table;
+
+	afterEach(() => {
+		if(table){
+			table.destroy();
+			table = null;
+		}
+	});
+
+	test("row formatter used for an export does not replace the row element", async () => {
+		const formatted = [];
+
+		table = await buildTable({
+			rowFormatter: (row) => {
+				formatted.push(row.getElement());
+			},
+		});
+
+		const row = table.getRow(1);
+		const rowElement = row.getElement();
+
+		formatted.length = 0;
+
+		table.getHtml();
+
+		expect(formatted.length).toBe(2);
+		expect(formatted[0].tagName).toBe("TR");
+		expect(row.getElement()).toBe(rowElement);
+	});
+
+	test("xlsx sheet range covers only the exported cells", async () => {
+		table = await buildTable();
+
+		expect(xlsxSheet(table)["!ref"]).toEqual({s: {c: 0, r: 0}, e: {c: 2, r: 2}});
+	});
+
+	test("xlsx sheet range counts grouped headers once", async () => {
+		table = await buildTable({
+			columns: [
+				{title: "ID", field: "id"},
+				{title: "Person", columns: [
+					{title: "Name", field: "name"},
+					{title: "Age", field: "age"},
+				]},
+			],
+		});
+
+		expect(xlsxSheet(table)["!ref"]).toEqual({s: {c: 0, r: 0}, e: {c: 2, r: 3}});
+	});
+});

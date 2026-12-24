@@ -315,7 +315,7 @@ export default class Export extends Module{
 		
 		setup.rowFormatter = rowFormatter !== null ? rowFormatter : this.table.options.rowFormatter;
 		
-		if(this.table.options.dataTree &&this.config.dataTree !== false && this.table.modExists("columnCalcs")){
+		if(this.table.options.dataTree &&this.config.dataTree !== false && this.table.modExists("dataTree")){
 			setup.treeElementField = this.table.modules.dataTree.elementField;
 		}
 		
@@ -595,11 +595,11 @@ export default class Export extends Module{
 		});
 		
 		if(setup.rowFormatter && row.type === "row" && this.config.formatCells !== false){
-			let formatComponent = Object.assign(row.component);
+			let formatComponent = Object.create(row.component);
 
 			formatComponent.getElement = function(){return rowEl;};
 
-			setup.rowFormatter(row.component);
+			setup.rowFormatter(formatComponent);
 		}
 		
 		return rowEl;
