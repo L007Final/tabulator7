@@ -208,3 +208,46 @@ describe("Format module - formatters with BigInt values", () => {
         expect(activeStars.length).toBe(3);
     });
 });
+describe("Format module - formatters with non numeric values", () => {
+    /** @type {TabulatorFull} */
+    let tabulator;
+
+    const buildTable = async (columns, data) => {
+        const el = document.createElement("div");
+        el.id = "tabulator";
+        document.body.appendChild(el);
+        tabulator = new TabulatorFull("#tabulator", { data, columns });
+        return new Promise((resolve) => {
+            tabulator.on("tableBuilt", () => resolve());
+        });
+    };
+
+    afterEach(() => {
+        tabulator?.destroy();
+        document.getElementById("tabulator")?.remove();
+    });
+
+    it("traffic formatter renders nothing for a non numeric value", async () => {
+        await buildTable(
+            [{ title: "Level", field: "level", formatter: "traffic" }],
+            [{ id: 1, level: "abc" }, { id: 2, level: "50" }]
+        );
+
+        const rows = tabulator.getRows();
+
+        expect(rows[0].getCell("level").getElement().querySelector(".tabulator-traffic-light")).toBeNull();
+        expect(rows[1].getCell("level").getElement().querySelector(".tabulator-traffic-light")).not.toBeNull();
+    });
+
+    it("star formatter renders no active stars for a non numeric value", async () => {
+        await buildTable(
+            [{ title: "Rating", field: "rating", formatter: "star" }],
+            [{ id: 1, rating: "abc" }]
+        );
+
+        const cellEl = tabulator.getRows()[0].getCell("rating").getElement();
+
+        expect(cellEl.querySelectorAll('polygon[fill="#FFEA00"]').length).toBe(0);
+        expect(cellEl.getAttribute("aria-label")).toBe("0");
+    });
+});
