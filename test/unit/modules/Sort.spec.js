@@ -257,3 +257,17 @@ describe("Sort module - BigInt values with auto-detected sorter", () => {
         expect(sorted.map((row) => row.data.id)).toEqual([2, 3, 1]);
     });
 });
+describe("Sort module - alphanum sorter", () => {
+    const alphanum = (a, b) => Sort.sorters.alphanum(a, b, null, null, null, "asc", {});
+
+    it("orders a value before a longer value that starts with it", () => {
+        expect(alphanum("a1b", "a1b2")).toBeLessThan(0);
+        expect(alphanum("a1b2", "a1b")).toBeGreaterThan(0);
+    });
+
+    it("sorts mixed values into a consistent order", () => {
+        const values = ["a1b2", "a1b", "a2", "a10", "a1"];
+
+        expect(values.slice().sort(alphanum)).toEqual(["a1", "a1b", "a1b2", "a2", "a10"]);
+    });
+});

@@ -19,7 +19,8 @@ export default function(list, options, setFileContents){
 		var rows = [],
 		merges = [],
 		worksheet = {},
-		range = {s: {c:0, r:0}, e: {c:(list[0] ? list[0].columns.reduce((a, b) => a + (b && b.width ? b.width : 1), 0) : 0), r:list.length }};
+		columnCount = list.reduce((count, row) => Math.max(count, row.columns.reduce((a, b) => a + (b && b.width ? b.width : 0), 0)), 1),
+		range = {s: {c:0, r:0}, e: {c:columnCount - 1, r:Math.max(list.length - 1, 0)}};
 
 		//parse row list
 		list.forEach((row, i) => {

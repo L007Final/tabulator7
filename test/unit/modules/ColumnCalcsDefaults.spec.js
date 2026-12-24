@@ -19,4 +19,20 @@ describe("ColumnCalcs default calculations", () => {
             expect(count([])).toBe(0);
         });
     });
+
+    describe("unique", () => {
+        const unique = (values) => calculations.unique(values, [], {});
+
+        test("counts distinct values including 0", () => {
+            expect(unique(["a", "b", "a", 0, 0])).toBe(3);
+        });
+
+        test("does not count null, undefined or empty string cells", () => {
+            expect(unique(["a", null, undefined, "", "a"])).toBe(1);
+        });
+
+        test("counts false as a value", () => {
+            expect(unique([true, false, false])).toBe(2);
+        });
+    });
 });

@@ -662,6 +662,10 @@ export default class Edit extends Module{
 					break;
 			}
 		}
+
+		if(check && this.confirm("edit-blocked", [cell])){
+			check = false;
+		}
 		
 		return check;
 	}

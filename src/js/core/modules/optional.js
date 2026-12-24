@@ -17,6 +17,7 @@ export {default as ImportModule} from '../../modules/Import/Import.js';
 export {default as InteractionModule} from '../../modules/Interaction/Interaction.js';
 export {default as KeybindingsModule} from '../../modules/Keybindings/Keybindings.js';
 export {default as MenuModule} from '../../modules/Menu/Menu.js';
+export {default as MergeCellsModule} from '../../modules/MergeCells/MergeCells.js';
 export {default as MoveColumnsModule} from '../../modules/MoveColumns/MoveColumns.js';
 export {default as MoveRowsModule} from '../../modules/MoveRows/MoveRows.js';
 export {default as MutatorModule} from '../../modules/Mutator/Mutator.js';

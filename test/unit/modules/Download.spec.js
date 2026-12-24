@@ -125,7 +125,7 @@ describe('Download', function(){
 			
 			// Check that generateExportList was called
 			expect(mockTable.modules.export.generateExportList).toHaveBeenCalledWith(
-				{}, false, "active", "download"
+				{mergeCells: false}, false, "active", "download"
 			);
 			
 			// Check that downloader was called with correct parameters

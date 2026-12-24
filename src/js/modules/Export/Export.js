@@ -301,8 +301,48 @@ export default class Export extends Module{
 			
 			exportRows.push(new ExportRow(row.type, exportCols, row.getComponent(), indent));
 		});
+
+		if(this.config.mergeCells !== false && this.table.modExists("mergeCells")){
+			this.mergeExportRows(exportRows, rows, columns);
+		}
 		
 		return exportRows;
+	}
+
+	mergeExportRows(exportRows, rows, columns){
+		var mergeCells = this.table.modules.mergeCells,
+		lookup = mergeCells.calculateMerges(rows).lookup;
+
+		rows.forEach((row, i) => {
+			if(row.type === "row"){
+				columns.forEach((col, j) => {
+					var merge = exportRows[i].columns[j] ? mergeCells.lookupAnchor(row, col._column, lookup) : false,
+					rowSpan = 1,
+					colSpan = 1;
+
+					if(merge){
+						while(rows[i + rowSpan] && rows[i + rowSpan] === merge.rows[rowSpan]){
+							rowSpan++;
+						}
+
+						while(columns[j + colSpan] && columns[j + colSpan]._column === merge.columns[colSpan]){
+							colSpan++;
+						}
+
+						exportRows[i].columns[j].width = colSpan;
+						exportRows[i].columns[j].height = rowSpan;
+
+						for(let r = 0; r < rowSpan; r++){
+							for(let c = 0; c < colSpan; c++){
+								if(r || c){
+									exportRows[i + r].columns[j + c] = null;
+								}
+							}
+						}
+					}
+				});
+			}
+		});
 	}
 	
 	generateTableElement(list){
@@ -315,7 +355,7 @@ export default class Export extends Module{
 		
 		setup.rowFormatter = rowFormatter !== null ? rowFormatter : this.table.options.rowFormatter;
 		
-		if(this.table.options.dataTree &&this.config.dataTree !== false && this.table.modExists("columnCalcs")){
+		if(this.table.options.dataTree &&this.config.dataTree !== false && this.table.modExists("dataTree")){
 			setup.treeElementField = this.table.modules.dataTree.elementField;
 		}
 		
@@ -537,6 +577,14 @@ export default class Export extends Module{
 				classNames.forEach(function(className) {
 					cellEl.classList.add(className);
 				});
+
+				if(col.width > 1){
+					cellEl.colSpan = col.width;
+				}
+
+				if(col.height > 1){
+					cellEl.rowSpan = col.height;
+				}
 				
 				if(this.table.modExists("format") && this.config.formatCells !== false){
 					value = this.table.modules.format.formatExportValue(cellWrapper, this.colVisProp);
@@ -595,11 +643,11 @@ export default class Export extends Module{
 		});
 		
 		if(setup.rowFormatter && row.type === "row" && this.config.formatCells !== false){
-			let formatComponent = Object.assign(row.component);
+			let formatComponent = Object.create(row.component);
 
 			formatComponent.getElement = function(){return rowEl;};
 
-			setup.rowFormatter(row.component);
+			setup.rowFormatter(formatComponent);
 		}
 		
 		return rowEl;
