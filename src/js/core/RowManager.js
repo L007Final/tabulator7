@@ -529,7 +529,7 @@ export default class RowManager extends CoreFeature{
 			nextRow = this.getDisplayRows()[index+1];
 		}
 		
-		if(nextRow && (!(nextRow instanceof Row) || nextRow.type != "row")){
+		if(rowOnly && nextRow && (!(nextRow instanceof Row) || nextRow.type != "row")){
 			return this.nextDisplayRow(nextRow, rowOnly);
 		}
 		
