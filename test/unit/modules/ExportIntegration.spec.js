@@ -101,6 +101,22 @@ describe("Export integration", () => {
 		expect(xlsxSheet(table)["!merges"]).toEqual([{s: {r: 1, c: 1}, e: {r: 2, c: 2}}]);
 	});
 
+	test("exports merges on every page of a paginated table", async () => {
+		table = await buildTable({
+			data: [
+				{id: 1, name: "Alice", age: 30},
+				{id: 2, name: "Bob", age: 40},
+				{id: 3, name: "Carol", age: 50},
+				{id: 4, name: "Dave", age: 60},
+			],
+			pagination: true,
+			paginationSize: 2,
+			mergeCells: [{row: 3, column: "name", rowSpan: 2}],
+		});
+
+		expect(xlsxSheet(table)["!merges"]).toEqual([{s: {r: 3, c: 1}, e: {r: 4, c: 1}}]);
+	});
+
 	test("csv download keeps every value of merged cells", async () => {
 		let csv;
 

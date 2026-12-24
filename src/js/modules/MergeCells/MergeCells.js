@@ -11,6 +11,7 @@ export default class MergeCells extends Module{
 		this.merges = [];
 		this.lookup = new Map();
 		this.styledCells = new Set();
+		this.pendingLayouts = new Set();
 		this.dirty = true;
 
 		this.registerTableOption("mergeCells", false);
@@ -43,8 +44,9 @@ export default class MergeCells extends Module{
 		this.subscribe("rows-wipe", this.rowsWiped.bind(this));
 		this.subscribe("row-layout-after", this.layoutRow.bind(this));
 		this.subscribe("cell-height", this.cellHeightChanged.bind(this));
-		this.subscribe("cell-value-updated", this.cellValueUpdated.bind(this));
-		this.subscribe("row-data-changed", this.rowDataChanged.bind(this));
+		this.subscribe("cell-value-updated", this.refreshAutoMerges.bind(this));
+		this.subscribe("row-data-changed", this.refreshAutoMerges.bind(this));
+		this.subscribe("edit-blocked", this.isCellCovered.bind(this));
 		this.subscribe("column-width", this.columnWidthChanged.bind(this));
 		this.subscribe("column-show", this.refresh.bind(this));
 		this.subscribe("column-hide", this.refresh.bind(this));
@@ -71,17 +73,21 @@ export default class MergeCells extends Module{
 	}
 
 	unmergeCells(row, column){
-		var merge = this.findMerge(this.table.rowManager.findRow(row), this.table.columnManager.findColumn(column)),
-		definition;
+		var definition = this.findDefinition(row, column),
+		merge;
 
-		if(merge){
-			definition = this.findDefinition(merge.row, merge.column);
+		if(!definition){
+			merge = this.findMerge(this.table.rowManager.findRow(row), this.table.columnManager.findColumn(column));
 
-			if(definition){
-				this.definitions.splice(this.definitions.indexOf(definition), 1);
-				this.refresh();
-				return true;
+			if(merge){
+				definition = this.findDefinition(merge.row, merge.column);
 			}
+		}
+
+		if(definition){
+			this.definitions.splice(this.definitions.indexOf(definition), 1);
+			this.refresh();
+			return true;
 		}
 
 		return false;
@@ -145,18 +151,24 @@ export default class MergeCells extends Module{
 		});
 	}
 
-	findMerge(row, column){
-		var rowLookup = row ? this.lookup.get(row) : null,
+	findMerge(row, column, lookup = this.lookup){
+		var rowLookup = row ? lookup.get(row) : null,
 		entry = rowLookup ? rowLookup.get(column) : null;
 
 		return entry ? entry.merge : false;
 	}
 
-	lookupAnchor(row, column){
-		var rowLookup = this.lookup.get(row),
+	lookupAnchor(row, column, lookup = this.lookup){
+		var rowLookup = lookup.get(row),
 		entry = rowLookup ? rowLookup.get(column) : null;
 
 		return entry && entry.anchor ? entry.merge : false;
+	}
+
+	isCellCovered(cell){
+		var merge = this.findMerge(cell.row, cell.column);
+
+		return !!merge && !(merge.row === cell.row && merge.column === cell.column);
 	}
 
 	invalidate(){
@@ -191,13 +203,7 @@ export default class MergeCells extends Module{
 		this.invalidate();
 	}
 
-	cellValueUpdated(cell){
-		if(cell.column.definition.mergeCells){
-			this.refresh();
-		}
-	}
-
-	rowDataChanged(){
+	refreshAutoMerges(){
 		if(this.autoColumns().length){
 			this.refresh();
 		}
@@ -210,22 +216,37 @@ export default class MergeCells extends Module{
 	}
 
 	generateMerges(){
-		var rows = this.table.rowManager.getDisplayRows(),
-		columns = this.table.columnManager.columnsByIndex.filter(column => column.visible),
-		autoColumns, positions;
+		var result;
 
 		this.styledCells.forEach((cell) => {
 			this.clearCell(cell);
 		});
 
 		this.styledCells.clear();
-		this.lookup = new Map();
-		this.merges = [];
+		this.pendingLayouts.clear();
 
-		autoColumns = this.autoColumns();
+		result = this.calculateMerges(this.table.rowManager.getDisplayRows());
+
+		this.lookup = result.lookup;
+		this.merges = result.merges;
+
+		this.merges.forEach((merge) => {
+			merge.rows.forEach((row) => {
+				if(row.initialized){
+					this.layoutRow(row);
+				}
+			});
+		});
+	}
+
+	calculateMerges(rows){
+		var columns = this.table.columnManager.columnsByIndex.filter(column => column.visible),
+		autoColumns = this.autoColumns(),
+		result = {lookup:new Map(), merges:[]},
+		positions;
 
 		if(!this.definitions.length && !autoColumns.length){
-			return;
+			return result;
 		}
 
 		positions = new Map();
@@ -256,8 +277,8 @@ export default class MergeCells extends Module{
 
 			mergeColumns = columns.slice(columnIndex, columnIndex + definition.colSpan);
 
-			if(this.rangeAvailable(mergeRows, mergeColumns)){
-				this.addMerge(mergeRows, mergeColumns);
+			if(this.rangeAvailable(mergeRows, mergeColumns, result.lookup)){
+				this.addMerge(mergeRows, mergeColumns, result);
 			}else{
 				console.warn("Merge Cells Error - Merged cells cannot overlap, ignoring merge at:", definition.row, definition.column);
 			}
@@ -267,26 +288,21 @@ export default class MergeCells extends Module{
 			var run = [];
 
 			rows.forEach((row) => {
-				var prev = run[run.length - 1];
+				var prev = run[run.length - 1],
+				available = row.type === "row" && !this.findMerge(row, column, result.lookup);
 
-				if(row.type === "row" && !this.findMerge(row, column) && (!prev || this.valuesMatch(column, prev, row))){
+				if(available && (!prev || this.valuesMatch(column, prev, row))){
 					run.push(row);
 				}else{
-					this.addMerge(run, [column]);
-					run = row.type === "row" && !this.findMerge(row, column) ? [row] : [];
+					this.addMerge(run, [column], result);
+					run = available ? [row] : [];
 				}
 			});
 
-			this.addMerge(run, [column]);
+			this.addMerge(run, [column], result);
 		});
 
-		this.merges.forEach((merge) => {
-			merge.rows.forEach((row) => {
-				if(row.initialized){
-					this.layoutRow(row);
-				}
-			});
-		});
+		return result;
 	}
 
 	valuesMatch(column, rowA, rowB){
@@ -300,15 +316,15 @@ export default class MergeCells extends Module{
 		return valueA === valueB;
 	}
 
-	rangeAvailable(rows, columns){
+	rangeAvailable(rows, columns, lookup){
 		return rows.every((row) => {
 			return columns.every((column) => {
-				return !this.findMerge(row, column);
+				return !this.findMerge(row, column, lookup);
 			});
 		});
 	}
 
-	addMerge(rows, columns){
+	addMerge(rows, columns, result){
 		var merge;
 
 		if(rows.length * columns.length < 2){
@@ -323,11 +339,11 @@ export default class MergeCells extends Module{
 		};
 
 		rows.forEach((row) => {
-			var rowLookup = this.lookup.get(row);
+			var rowLookup = result.lookup.get(row);
 
 			if(!rowLookup){
 				rowLookup = new Map();
-				this.lookup.set(row, rowLookup);
+				result.lookup.set(row, rowLookup);
 			}
 
 			columns.forEach((column) => {
@@ -335,7 +351,7 @@ export default class MergeCells extends Module{
 			});
 		});
 
-		this.merges.push(merge);
+		result.merges.push(merge);
 	}
 
 	layoutRow(row){
@@ -354,6 +370,8 @@ export default class MergeCells extends Module{
 
 					if(entry.anchor){
 						cell.element.classList.add("tabulator-merged");
+						cell.element.setAttribute("aria-rowspan", entry.merge.rows.length);
+						cell.element.setAttribute("aria-colspan", entry.merge.columns.length);
 						this.layoutMerge(entry.merge);
 					}else{
 						cell.element.classList.add("tabulator-merged-hidden");
@@ -369,8 +387,11 @@ export default class MergeCells extends Module{
 		if(element){
 			if(element.classList.contains("tabulator-merged")){
 				element.classList.remove("tabulator-merged");
+				element.removeAttribute("aria-rowspan");
+				element.removeAttribute("aria-colspan");
 				element.style.width = cell.column.widthStyled;
 				element.style.height = cell.height ? cell.height + "px" : "";
+				element.style.marginLeft = "";
 				element.style.marginRight = "";
 				element.style.marginBottom = "";
 			}
@@ -398,7 +419,7 @@ export default class MergeCells extends Module{
 			});
 
 			cell.element.style.width = width + "px";
-			cell.element.style.marginRight = (cell.column.getWidth() - width) + "px";
+			cell.element.style[this.table.rtl ? "marginLeft" : "marginRight"] = (cell.column.getWidth() - width) + "px";
 		}
 
 		if(merge.rows.length > 1 && cell.height){
@@ -424,7 +445,7 @@ export default class MergeCells extends Module{
 			if(height === "" && merge.row === cell.row && merge.column === cell.column){
 				cell.element.style.marginBottom = "";
 			}else{
-				this.layoutMerge(merge);
+				this.queueLayout(merge);
 			}
 		}
 	}
@@ -432,8 +453,26 @@ export default class MergeCells extends Module{
 	columnWidthChanged(column){
 		this.merges.forEach((merge) => {
 			if(merge.columns.includes(column)){
-				this.layoutMerge(merge);
+				this.queueLayout(merge);
 			}
+		});
+	}
+
+	queueLayout(merge){
+		if(!this.pendingLayouts.size){
+			queueMicrotask(this.layoutPending.bind(this));
+		}
+
+		this.pendingLayouts.add(merge);
+	}
+
+	layoutPending(){
+		var merges = Array.from(this.pendingLayouts);
+
+		this.pendingLayouts.clear();
+
+		merges.forEach((merge) => {
+			this.layoutMerge(merge);
 		});
 	}
 }

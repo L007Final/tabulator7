@@ -119,6 +119,78 @@ describe("MergeCells module", () => {
 		expect(cellElement(table, 1, "id").style.width).toBe("100px");
 	});
 
+	test("sets aria spans on the first cell of a merge", async () => {
+		table = await buildTable({
+			mergeCells: [{row: 1, column: "city", rowSpan: 2, colSpan: 2}],
+		});
+
+		const anchor = cellElement(table, 1, "city");
+
+		expect(anchor.getAttribute("aria-rowspan")).toBe("2");
+		expect(anchor.getAttribute("aria-colspan")).toBe("2");
+
+		table.clearMergedCells();
+
+		expect(anchor.hasAttribute("aria-rowspan")).toBe(false);
+		expect(anchor.hasAttribute("aria-colspan")).toBe(false);
+	});
+
+	test("covers cells to the left in right to left tables", async () => {
+		table = await buildTable({
+			textDirection: "rtl",
+			mergeCells: [{row: 1, column: "city", colSpan: 2}],
+		});
+
+		const anchor = cellElement(table, 1, "city");
+
+		expect(anchor.style.marginLeft).toBe("-100px");
+		expect(anchor.style.marginRight).toBe("");
+	});
+
+	test("resizes a row span when a row in it changes height", async () => {
+		table = await buildTable({
+			mergeCells: [{row: 1, column: "city", rowSpan: 2}],
+		});
+
+		table.rowManager.findRow(2).setHeight(50);
+
+		await Promise.resolve();
+
+		expect(cellElement(table, 1, "city").style.height).toBe("70px");
+	});
+
+	test("unmerges a fixed merge while its first row is filtered out", async () => {
+		table = await buildTable({
+			mergeCells: [{row: 3, column: "city", rowSpan: 2}],
+		});
+
+		table.setFilter("id", "!=", 3);
+
+		expect(table.unmergeCells(3, "city")).toBe(true);
+
+		table.clearFilter();
+
+		expect(table.getMergedCells()).toEqual([]);
+	});
+
+	test("does not edit or navigate into covered cells", async () => {
+		table = await buildTable({
+			columns: columns.map(column => ({...column, editor: "input"})),
+			mergeCells: [{row: 1, column: "region", colSpan: 2}],
+		});
+
+		table.getRow(1).getCell("city").edit();
+
+		expect(cellElement(table, 1, "city").classList.contains("tabulator-editing")).toBe(false);
+
+		table.getRow(1).getCell("region").edit();
+		table.getRow(1).getCell("region").navigateNext();
+
+		expect(cellElement(table, 1, "sales").classList.contains("tabulator-editing")).toBe(true);
+
+		table.getRow(1).getCell("sales").cancelEdit();
+	});
+
 	test("ignores merges that overlap an existing merge", async () => {
 		const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -157,6 +229,20 @@ describe("MergeCells module", () => {
 		});
 
 		expect(table.getMergedCells().map(merge => merge.rowSpan)).toEqual([5]);
+	});
+
+	test("refreshes auto merges when a field used by the comparison changes", async () => {
+		table = await buildTable({
+			columns: columns.map(column => column.field === "region" ? {...column, mergeCells: (a, b, rowA, rowB) => a === b && rowA.sales === rowB.sales} : {...column}),
+		});
+
+		table.getRow(2).getCell("sales").setValue(10);
+
+		expect(table.getMergedCells().map(merge => [merge.row.getIndex(), merge.rowSpan])).toEqual([[1, 2]]);
+
+		table.getRow(2).getCell("sales").setValue(25);
+
+		expect(table.getMergedCells()).toEqual([]);
 	});
 
 	test("recalculates merges when the display order changes", async () => {

@@ -310,14 +310,13 @@ export default class Export extends Module{
 	}
 
 	mergeExportRows(exportRows, rows, columns){
-		var mergeCells = this.table.modules.mergeCells;
-
-		mergeCells.validate();
+		var mergeCells = this.table.modules.mergeCells,
+		lookup = mergeCells.calculateMerges(rows).lookup;
 
 		rows.forEach((row, i) => {
 			if(row.type === "row"){
 				columns.forEach((col, j) => {
-					var merge = exportRows[i].columns[j] ? mergeCells.lookupAnchor(row, col._column) : false,
+					var merge = exportRows[i].columns[j] ? mergeCells.lookupAnchor(row, col._column, lookup) : false,
 					rowSpan = 1,
 					colSpan = 1;
 
