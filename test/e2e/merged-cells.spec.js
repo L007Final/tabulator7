@@ -42,6 +42,20 @@ test.describe("Merged cells", () => {
 		await expect(cell(page, 4, "sales")).toHaveCSS("visibility", "hidden");
 	});
 
+	test("the active cell outline covers the whole merged cell", async ({ page }) => {
+		await cell(page, 0, "region").click();
+
+		const anchor = await cell(page, 0, "region").boundingBox();
+		const outline = page.locator(".tabulator-range-cell-active");
+
+		await expect(outline).toBeVisible();
+
+		const box = await outline.boundingBox();
+
+		expect(Math.abs(box.height - anchor.height)).toBeLessThanOrEqual(3);
+		expect(Math.abs(box.width - anchor.width)).toBeLessThanOrEqual(3);
+	});
+
 	test("merges follow the rows when the table is sorted", async ({ page }) => {
 		await page.evaluate(() => window.testTable.setSort("id", "desc"));
 
