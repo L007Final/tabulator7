@@ -32,7 +32,7 @@ export default function(as, bs, aRow, bRow, column, dir, params){
 			}
 		}
 
-		return a.length > b.length;
+		return a.length - b.length;
 	}
 
 	//fix empty values in position
