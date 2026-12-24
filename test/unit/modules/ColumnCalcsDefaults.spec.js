@@ -30,5 +30,9 @@ describe("ColumnCalcs default calculations", () => {
         test("does not count null, undefined or empty string cells", () => {
             expect(unique(["a", null, undefined, "", "a"])).toBe(1);
         });
+
+        test("counts false as a value", () => {
+            expect(unique([true, false, false])).toBe(2);
+        });
     });
 });
