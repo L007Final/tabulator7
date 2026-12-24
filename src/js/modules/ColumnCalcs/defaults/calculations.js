@@ -85,7 +85,7 @@ export default {
 	},
 	"unique":function(values, data, calcParams){
 		var unique = values.filter((value, index) => {
-			return (values || value === 0) && values.indexOf(value) === index;
+			return (value || value === 0) && values.indexOf(value) === index;
 		});
 
 		return unique.length;
