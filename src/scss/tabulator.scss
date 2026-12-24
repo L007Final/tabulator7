@@ -905,6 +905,15 @@ $rangeHeaderTextHighlightBackground: #000000 !default; //header text color when 
 			background:$headerBackgroundColor;
 		}
 		
+		&.tabulator-merged{
+			z-index: 1;
+			background-color: inherit;
+		}
+		
+		&.tabulator-merged-hidden{
+			visibility: hidden;
+		}
+		
 		&.tabulator-frozen{
 			display: inline-block;
 			position: sticky;

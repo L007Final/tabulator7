@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>Tabulator Test</title>
+		<link rel="stylesheet" href="../../dist/css/tabulator.min.css" />
+		<script src="../../dist/js/tabulator.js"></script>
+		<style>
+		body {
+			padding: 20px;
+			font-family: Arial, sans-serif;
+		}
+		#test-table {
+			width: 600px;
+			height: 300px;
+		}
+		</style>
+	</head>
+	<body>
+		<div id="test-table"></div>
+
+		<script>
+		window.testTable = new Tabulator("#test-table", {
+			data: [
+				{ id: 1, region: "North", city: "Leeds", sales: 10 },
+				{ id: 2, region: "North", city: "York", sales: 20 },
+				{ id: 3, region: "South", city: "Bath", sales: 30 },
+				{ id: 4, region: "South", city: "Exeter", sales: 40 },
+				{ id: 5, region: "West", city: "Bristol", sales: 50 },
+			],
+			columns: [
+				{ title: "ID", field: "id", width: 100 },
+				{ title: "Region", field: "region", width: 120, mergeCells: true },
+				{ title: "City", field: "city", width: 120 },
+				{ title: "Sales", field: "sales", width: 120 },
+			],
+			mergeCells: [
+				{ row: 5, column: "city", colSpan: 2 },
+			],
+		});
+		</script>
+	</body>
+</html>

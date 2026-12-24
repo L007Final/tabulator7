@@ -73,14 +73,15 @@ export default class Download extends Module{
 		}
 
 		if(downloadFunc){
-			var list = this.generateExportList(range);
+			var list = this.generateExportList(range, ["csv", "json", "jsonLines"].includes(type));
 
 			downloadFunc.call(this.table, list , options || {}, buildLink.bind(this));
 		}
 	}
 
-	generateExportList(range){
-		var list = this.table.modules.export.generateExportList(this.table.options.downloadConfig, false, range || this.table.options.downloadRowRange, "download");
+	generateExportList(range, unmerged){
+		var config = unmerged ? Object.assign({mergeCells:false}, this.table.options.downloadConfig) : this.table.options.downloadConfig,
+		list = this.table.modules.export.generateExportList(config, false, range || this.table.options.downloadRowRange, "download");
 
 		//assign group header formatter
 		var groupHeader = this.table.options.groupHeaderDownload;

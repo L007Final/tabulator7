@@ -92,4 +92,26 @@ describe("Export integration", () => {
 
 		expect(xlsxSheet(table)["!ref"]).toEqual({s: {c: 0, r: 0}, e: {c: 2, r: 3}});
 	});
+
+	test("xlsx sheet includes merged cells", async () => {
+		table = await buildTable({
+			mergeCells: [{row: 1, column: "name", rowSpan: 2, colSpan: 2}],
+		});
+
+		expect(xlsxSheet(table)["!merges"]).toEqual([{s: {r: 1, c: 1}, e: {r: 2, c: 2}}]);
+	});
+
+	test("csv download keeps every value of merged cells", async () => {
+		let csv;
+
+		table = await buildTable({
+			mergeCells: [{row: 1, column: "name", rowSpan: 2}],
+		});
+
+		table.modules.download.download("csv", "", {}, "active", (data) => {
+			csv = data;
+		});
+
+		expect(csv.split("\n")[2]).toBe('"2","Bob","40"');
+	});
 });
