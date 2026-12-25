@@ -1,107 +1,111 @@
-<p align="center">
-  <img height="200" src="http://tabulator.info/images/logos/t_hollow.png">
-</p>
-
-<p align="center">
-	<img height="50" src="http://tabulator.info/images/tabulator.png">
-</p>
-
-<p align="center">
-An easy to use interactive table generation JavaScript library
-</p>
-
-<p align="center">
-Full documentation & demos can be found at:  <a href="http://tabulator.info">http://tabulator.info</a>
-</p>
-
-***
-![Tabulator Table](http://tabulator.info/images/tabulator_table.jpg)
-***
-
-
-Features
+tabulator7
 ================================
-Tabulator allows you to create interactive tables in seconds from any HTML Table, Javascript Array or JSON formatted data.
+tabulator7 is a fork of [Tabulator](https://github.com/tabulator-tables/tabulator) 6.7.1, the interactive table library by Oli Folkerd and its contributors. It keeps the Tabulator API and adds merged cells along with a set of bug fixes.
 
-Simply include the library and the css in your project and you're away!
-
-Tabulator is packed with useful features including:
-
-![Tabulator Features](http://olifolkerd.github.io/tabulator/images/featurelist_share.png)
+Tabulator is released under the MIT license, and so is this fork. The original copyright notice is kept in [LICENSE](LICENSE).
 
 
-Frontend Framework Support
+Differences from Tabulator
 ================================
-Tabulator is built to work with all the major front end JavaScript frameworks including React, Angular and Vue.
 
+### Merged cells
+A new `mergeCells` module joins cells across rows, columns or both.
 
-Commercial Support
-================================
-Tabulator is free and open source under the MIT license. If your organization runs Tabulator in production and needs more than community help, the maintainers offer paid support plans with response-time targets, priority bug fixes, security patches, long-term maintenance and sponsored feature development.
+Merge adjacent cells that hold the same value in a column:
+```js
+var table = new Tabulator("#example-table", {
+	data:tableData,
+	columns:[
+		{title:"Region", field:"region", mergeCells:true},
+		{title:"Status", field:"status", mergeCells:function(a, b, rowDataA, rowDataB){
+			return a === b && rowDataA.team === rowDataB.team;
+		}},
+		{title:"City", field:"city"},
+	],
+});
+```
 
-See [Commercial Support](https://tabulator.info/commercial-support/) for plan details, or email [sales@tabulator.info](mailto:sales@tabulator.info).
+Set fixed merges by row index and column field:
+```js
+var table = new Tabulator("#example-table", {
+	data:tableData,
+	columns:columns,
+	mergeCells:[
+		{row:1, column:"city", colSpan:3},
+		{row:4, column:"q1", rowSpan:2, colSpan:2},
+	],
+});
+```
 
+Change merges at run time:
+```js
+table.mergeCells(2, "q2", 1, 2);
+table.unmergeCells(2, "q2");
+table.clearMergedCells();
+table.getMergedCells();
 
-Newsletter
-================================
-Get new releases, features and tips from the Tabulator team by email: [subscribe to the Tabulator newsletter](https://tabulator.info/newsletter/subscribe/).
+cell.merge(2, 1);
+cell.unmerge();
+cell.isMerged();
+```
+
+Merges are recalculated after sorting, filtering and data changes, and they stop at group headers. Covered cells cannot be edited. Range selection, keyboard navigation, copy and the fill handle treat a merge as one block. The xlsx, pdf, html and print exports keep merges across all pages; csv and json downloads leave them out.
+
+See `examples/12-merged-cells.html` for a working page.
+
+### Fixes
+- Clicking an editable cell with `selectableRange` keeps its editor open, and a fill drag commits an open edit first.
+- Export no longer replaces the row element passed to `rowFormatter`, and the xlsx sheet range covers every exported column.
+- The `unique` column calculation counts `false` and `0` and ignores empty cells.
+- The `alphanum` sorter returns a number when one value is a prefix of the other.
+- The smart filter treats `undefined` as empty and `0` as a value.
+- The `traffic` and `star` formatters handle values that are not numbers.
+- `nextDisplayRow` respects its `rowOnly` argument.
 
 
 Setup
 ================================
-Setting up tabulator could not be simpler.
+tabulator7 is not published to npm or a CDN. The `tabulator-tables` package and the unpkg links in the Tabulator docs install the original library, without these changes.
 
-Include the library and the css
+Build it from this repository:
+```bash
+git clone https://github.com/L007Final/tabulator7.git
+cd tabulator7
+npm install
+npm run build
+```
+
+The built files are in `dist/`. Include them in your page:
 ```html
 <link href="dist/css/tabulator.min.css" rel="stylesheet">
 <script type="text/javascript" src="dist/js/tabulator.min.js"></script>
 ```
 
-Create an element to hold the table
-```html
-<div id="example-table"></div>
+Or install the built folder into another project. The package name stays `tabulator-tables`, so existing imports keep working:
+```bash
+npm install ../tabulator7
 ```
 
-Turn the element into a tabulator with some simple javascript
 ```js
-var table = new Tabulator("#example-table", {});
+import {TabulatorFull as Tabulator} from "tabulator-tables";
 ```
 
 
-### Bower Installation
-To get Tabulator via the Bower package manager, open a terminal in your project directory and run the following command:
-```
-bower install tabulator --save
-```
+Documentation
+================================
+Everything except the changes above works as in Tabulator 6.7. See the [Tabulator documentation](https://tabulator.info/docs) for options, events and examples.
 
-### NPM Installation
-To get Tabulator via the NPM package manager, open a terminal in your project directory and run the following command:
-```
-npm install tabulator-tables --save
-```
-
-### CDN - UNPKG
-To access Tabulator directly from the UNPKG CDN servers, include the following two lines at the start of your project, instead of the locally hosted versions:
-```html
-<link href="https://unpkg.com/tabulator-tables/dist/css/tabulator.min.css" rel="stylesheet">
-<script type="text/javascript" src="https://unpkg.com/tabulator-tables/dist/js/tabulator.min.js"></script>
-```
 
 Testing
 ================================
-Tabulator comes with both Unit and End-to-End (E2E) tests. Here’s how you can run them:
-
 ```bash
-# Unit test
+# Unit tests
 npm run test:unit
 
-# E2E test
-npm run build # Make sure to build the project first
-npx playwright test # Run the tests
-# or
-npm run test:e2e
+# End-to-end tests, build first
+npm run build
+npx playwright test
 
-# Run all tests
+# Both
 npm run test
 ```
-
