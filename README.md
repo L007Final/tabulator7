@@ -25,7 +25,7 @@ var table = new Tabulator("#example-table", {
 });
 ```
 
-Set fixed merges by row index and column field:
+Set fixed merges by row and column field. `row` is the value of the row's index field (`id` by default), not its position in the table:
 ```js
 var table = new Tabulator("#example-table", {
 	data:tableData,
@@ -37,19 +37,23 @@ var table = new Tabulator("#example-table", {
 });
 ```
 
-Change merges at run time:
+Change merges at run time, once the table is built:
 ```js
-table.mergeCells(2, "q2", 1, 2);
-table.unmergeCells(2, "q2");
-table.clearMergedCells();
-table.getMergedCells();
+table.on("tableBuilt", function(){
+	table.mergeCells(2, "q2", 1, 2);
+	table.unmergeCells(2, "q2");
+	table.getMergedCells();
+	table.clearMergedCells();
 
-cell.merge(2, 1);
-cell.unmerge();
-cell.isMerged();
+	var cell = table.getRow(3).getCell("city");
+
+	cell.merge(2, 1);
+	cell.isMerged();
+	cell.unmerge();
+});
 ```
 
-Merges are recalculated after sorting, filtering and data changes, and they stop at group headers. Covered cells cannot be edited. Range selection, keyboard navigation, copy and the fill handle treat a merge as one block. The xlsx, pdf, html and print exports keep merges across all pages; csv and json downloads leave them out.
+Merges are recalculated after sorting, filtering and data changes, and they stop at group headers. Covered cells cannot be edited. Range selection, keyboard navigation, copy and the fill handle treat a merge as one block. Exports compute merges over the rows they include: xlsx, pdf and html downloads use the active rows of every local page by default, while print uses the visible rows unless `printRowRange` is set to `"active"`. Remote pages that are not loaded are not included. Csv and json downloads leave merges out.
 
 See `examples/12-merged-cells.html` for a working page.
 
@@ -75,10 +79,12 @@ npm install
 npm run build
 ```
 
-The built files are in `dist/`. Include them in your page:
+The built files are in `dist/`. Include them in your page, along with an element to hold the table:
 ```html
 <link href="dist/css/tabulator.min.css" rel="stylesheet">
 <script type="text/javascript" src="dist/js/tabulator.min.js"></script>
+
+<div id="example-table"></div>
 ```
 
 Or install the built folder into another project. The package name stays `tabulator-tables`, so existing imports keep working:
@@ -88,7 +94,10 @@ npm install ../tabulator7
 
 ```js
 import {TabulatorFull as Tabulator} from "tabulator-tables";
+import "tabulator-tables/dist/css/tabulator.min.css";
 ```
+
+The stylesheet is needed for merged cells, since covered cells are hidden by CSS.
 
 
 Documentation
