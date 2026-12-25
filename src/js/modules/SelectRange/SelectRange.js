@@ -432,6 +432,10 @@ export default class SelectRange extends Module {
 	}
 	
 	handleCellClick(e, cell){
+		if(this.table.modules.edit && this.table.modules.edit.currentCell === cell){
+			return;
+		}
+
 		this.initializeFocus(cell);
 	}
 	

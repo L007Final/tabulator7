@@ -120,6 +120,40 @@ test.describe("Fill handle", () => {
 		]);
 	});
 
+	test("commits an open editor before filling", async ({ page }) => {
+		const source = cell(page, 0, "name");
+
+		await source.click();
+		await expect(source).toHaveClass(/tabulator-editing/);
+		await page.keyboard.type("x");
+
+		await dragFillHandleTo(page, cell(page, 2, "name"));
+
+		await expect(source).not.toHaveClass(/tabulator-editing/);
+		await expect
+			.poll(() => columnValues(page, "name"))
+			.toEqual(["Alicex", "Alicex", "Alicex", "Diana"]);
+	});
+
+	test("does not fill while a failed validation keeps the editor open", async ({ page }) => {
+		const source = cell(page, 0, "name");
+
+		await source.click();
+		await expect(source).toHaveClass(/tabulator-editing/);
+		await page.keyboard.press("ControlOrMeta+a");
+		await page.keyboard.press("Backspace");
+
+		await dragFillHandleTo(page, cell(page, 2, "name"));
+
+		await expect(source).toHaveClass(/tabulator-editing/);
+		expect(await columnValues(page, "name")).toEqual([
+			"Alice",
+			"Bob",
+			"Charlie",
+			"Diana",
+		]);
+	});
+
 	test("dispatches rangeEdited once per fill", async ({ page }) => {
 		await cell(page, 0, "name").click();
 

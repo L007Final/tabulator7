@@ -16,4 +16,18 @@ test.describe("Select range tests", () => {
 		await expect(page.locator("input")).toBeVisible();
 		await expect(page.locator("input")).toBeFocused();
 	});
+
+	test("Clicking an editable cell should keep its editor open", async ({ page }) => {
+		const cell = page.locator(".tabulator-row").nth(1).locator('.tabulator-cell[tabulator-field="name"]');
+
+		await cell.click();
+
+		await expect(cell).toHaveClass(/tabulator-editing/);
+		await expect(cell.locator("input")).toBeFocused();
+
+		await page.keyboard.type("ert");
+		await page.keyboard.press("Enter");
+
+		await expect(cell).toHaveText("Bobert");
+	});
 });

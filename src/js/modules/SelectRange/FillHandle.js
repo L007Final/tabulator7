@@ -44,6 +44,14 @@ export default class FillHandle extends CoreFeature {
 		e.preventDefault();
 		e.stopPropagation();
 
+		if (this.chain("edit-check-editing")) {
+			this.rangeManager.restoreFocus();
+
+			if (this.chain("edit-check-editing")) {
+				return;
+			}
+		}
+
 		this.isActive = true;
 		this.source = range.rect.clone();
 		this.pointerRow = this.source.bottom;
