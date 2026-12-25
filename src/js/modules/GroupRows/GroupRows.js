@@ -1,6 +1,10 @@
 import Module from '../../core/Module.js';
+import Cell from '../../core/cell/Cell.js';
+import Column from '../../core/column/Column.js';
+import Row from '../../core/row/Row.js';
 
 import Group from './Group.js';
+import calculations from '../ColumnCalcs/defaults/calculations.js';
 
 export default class GroupRows extends Module{
 
@@ -19,6 +23,7 @@ export default class GroupRows extends Module{
 		this.displayHandler = this.getRows.bind(this);
 
 		this.blockRedraw = false;
+		this.genColumn = false;
 		
 		//register table options
 		this.registerTableOption("groupBy", false); //enable table grouping and set field to group by
@@ -32,12 +37,19 @@ export default class GroupRows extends Module{
 		this.registerTableOption("groupHeaderDownload", null);
 		this.registerTableOption("groupToggleElement", "arrow");
 		this.registerTableOption("groupClosedShowCalcs", false);
+		this.registerTableOption("groupHeaderColumns", false);
+
+		this.registerColumnOption("groupHeaderCalc");
+		this.registerColumnOption("groupHeaderCalcParams");
+		this.registerColumnOption("groupHeaderCalcFormatter");
+		this.registerColumnOption("groupHeaderCalcFormatterParams");
 		
 		//register table functions
 		this.registerTableFunction("setGroupBy", this.setGroupBy.bind(this));
 		this.registerTableFunction("setGroupValues", this.setGroupValues.bind(this));
 		this.registerTableFunction("setGroupStartOpen", this.setGroupStartOpen.bind(this));
 		this.registerTableFunction("setGroupHeader", this.setGroupHeader.bind(this));
+		this.registerTableFunction("setGroupHeaderColumns", this.setGroupHeaderColumns.bind(this));
 		this.registerTableFunction("getGroups", this.userGetGroups.bind(this));
 		this.registerTableFunction("getGroupedData", this.userGetGroupedData.bind(this));
 		
@@ -71,6 +83,13 @@ export default class GroupRows extends Module{
 			
 			this.subscribe("render-virtual-fill", this.virtualRenderFill.bind(this));
 			this.subscribe("table-layout", this.virtualRenderFill.bind(this));
+
+			this.subscribe("cell-value-changed", this.refreshRowGroupHeaders.bind(this));
+			this.subscribe("column-moved", this.refreshGroupHeaders.bind(this));
+			this.subscribe("column-add", this.refreshGroupHeaders.bind(this));
+			this.subscribe("column-deleted", this.refreshGroupHeaders.bind(this));
+			this.subscribe("column-show", this.refreshGroupHeaders.bind(this));
+			this.subscribe("column-hide", this.refreshGroupHeaders.bind(this));
 			
 			this.registerDisplayHandler(this.displayHandler, 20);
 			
@@ -174,6 +193,10 @@ export default class GroupRows extends Module{
 			
 			if(groupHeader){
 				this.headerGenerator = Array.isArray(groupHeader) ? groupHeader : [groupHeader];
+			}
+
+			if(this.table.options.groupHeaderColumns && this.table.options.renderHorizontal === "virtual"){
+				console.warn("Group Header Columns - not supported with renderHorizontal set to virtual, using single block group headers");
 			}
 		}else{
 			this.groupList = [];
@@ -285,6 +308,18 @@ export default class GroupRows extends Module{
 		if(this.table.options.groupBy){
 			this.refreshData();
 			
+			this.trackChanges();
+		}else{
+			console.warn("Grouping Update - cant refresh view, no groups have been set");
+		}
+	}
+
+	setGroupHeaderColumns(value){
+		this.table.options.groupHeaderColumns = value;
+
+		if(this.table.options.groupBy){
+			this.refreshData();
+
 			this.trackChanges();
 		}else{
 			console.warn("Grouping Update - cant refresh view, no groups have been set");
@@ -596,6 +631,141 @@ export default class GroupRows extends Module{
 		return output;
 	}
 	
+	columnHeadersEnabled(){
+		return !!this.table.options.groupHeaderColumns && this.table.options.renderHorizontal !== "virtual";
+	}
+
+	headerTitleColumn(){
+		var setting = this.table.options.groupHeaderColumns,
+		column = typeof setting === "string" ? this.table.columnManager.getColumnByField(setting) : false;
+
+		if(column && column.visible){
+			return column;
+		}
+
+		return this.table.columnManager.columnsByIndex.find((col) => col.visible && col !== this.table.columnManager.rowHeader);
+	}
+
+	generateHeaderRow(data){
+		var row;
+
+		if(!this.genColumn){
+			this.genColumn = new Column({field:"value"}, this);
+		}
+
+		if(this.table.modExists("mutator")){
+			this.table.modules.mutator.disable();
+		}
+
+		row = new Row(this.generateHeaderRowData(data), this, "calc");
+
+		if(this.table.modExists("mutator")){
+			this.table.modules.mutator.enable();
+		}
+
+		row.cells = this.table.columnManager.columnsByIndex.map((column) => {
+			var cell;
+
+			this.genColumn.setField(column.getField());
+			this.genColumn.hozAlign = column.hozAlign;
+			this.genColumn.vertAlign = column.vertAlign;
+
+			if(this.table.modExists("format")){
+				this.genColumn.modules.format = {
+					formatter: this.table.modules.format.lookupFormatter(column.definition.groupHeaderCalcFormatter || "plaintext"),
+					params: column.definition.groupHeaderCalcFormatterParams || {},
+				};
+			}
+
+			this.genColumn.definition.cssClass = column.definition.cssClass;
+
+			cell = new Cell(this.genColumn, row);
+			cell.getElement();
+			cell.column = column;
+			cell.setWidth();
+
+			column.cells.push(cell);
+
+			if(!column.visible){
+				cell.hide();
+			}
+
+			return cell;
+		});
+
+		if(this.table.modExists("frozenColumns")){
+			this.table.modules.frozenColumns.layoutRow(row);
+		}
+
+		return row;
+	}
+
+	generateHeaderRowData(data){
+		var rowData = {};
+
+		this.table.columnManager.columnsByIndex.forEach((column) => {
+			var calc = column.definition.groupHeaderCalc,
+			params = column.definition.groupHeaderCalcParams || {},
+			values;
+
+			if(typeof calc === "string"){
+				if(calculations[calc]){
+					calc = calculations[calc];
+				}else{
+					console.warn("Group Header Calc Error - No such calculation found, ignoring: ", calc);
+					return;
+				}
+			}
+
+			if(typeof calc === "function"){
+				values = data.map((item) => column.getFieldValue(item));
+
+				if(typeof params === "function"){
+					params = params(values, data);
+				}
+
+				column.setFieldValue(rowData, calc(values, data, params));
+			}
+		});
+
+		return rowData;
+	}
+
+	refreshGroupHeaders(){
+		var refresh = (groups) => {
+			groups.forEach((group) => {
+				if(group.headerRow){
+					group.generateGroupHeaderContents();
+				}
+
+				refresh(group.groupList);
+			});
+		};
+
+		if(this.table.options.groupBy && this.columnHeadersEnabled()){
+			refresh(this.groupList);
+		}
+	}
+
+	refreshRowGroupHeaders(cell){
+		var group;
+
+		if(this.table.options.groupBy && this.columnHeadersEnabled() && cell.row.type === "row"){
+			group = this.getRowGroup(cell.row);
+
+			while(group){
+				if(group.headerRow){
+					group.generateGroupHeaderContents();
+				}
+
+				group = group.parent;
+			}
+		}
+	}
+
+	//dummy function to handle being mock column manager
+	registerColumnField(){}
+
 	scrollHeaders(left){
 		if(this.table.options.groupBy){
 			if(this.table.options.renderHorizontal === "virtual"){
@@ -622,6 +792,8 @@ export default class GroupRows extends Module{
 			if(index > -1){
 				this.groupList.splice(index, 1);
 			}
+
+			group.clearHeaderRows();
 		}
 	}
 	

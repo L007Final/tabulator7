@@ -111,10 +111,10 @@ export default class FrozenColumns extends Module{
 			if(this.table.modules.columnCalcs.botInitialized && this.table.modules.columnCalcs.botRow){
 				this.layoutRow(this.table.modules.columnCalcs.botRow);
 			}
-			
-			if(this.table.modExists("groupRows")){
-				this.layoutGroupCalcs(this.table.modules.groupRows.getGroups());
-			}
+		}
+
+		if(this.table.modExists("groupRows")){
+			this.layoutGroupCalcs(this.table.modules.groupRows.getGroups());
 		}
 	}
 	
@@ -126,6 +126,10 @@ export default class FrozenColumns extends Module{
 			
 			if(group.calcs.bottom){
 				this.layoutRow(group.calcs.bottom);
+			}
+
+			if(group.headerRow){
+				this.layoutRow(group.headerRow);
 			}
 			
 			if(group.groupList && group.groupList.length){

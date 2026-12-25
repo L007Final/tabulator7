@@ -27,6 +27,7 @@ export default class Group{
 		this.initialized = false;
 		this.modules = {};
 		this.arrowElement = false;
+		this.headerRow = false;
 		
 		this.visible = oldGroup ? oldGroup.visible : (typeof groupManager.startOpen[level] !== "undefined" ? groupManager.startOpen[level] : groupManager.startOpen[0]);
 		
@@ -53,9 +54,22 @@ export default class Group{
 			}
 		}
 		
+		this.clearHeaderRows();
+
 		this.element = false;
 		this.arrowElement = false;
 		this.elementContents = false;
+	}
+
+	clearHeaderRows(){
+		if(this.headerRow){
+			this.headerRow.deleteCells();
+			this.headerRow = false;
+		}
+
+		this.groupList.forEach((group) => {
+			group.clearHeaderRows();
+		});
 	}
 	
 	createElements(){
@@ -175,7 +189,7 @@ export default class Group{
 	}
 	
 	scrollHeader(left){
-		if(this.arrowElement){
+		if(this.arrowElement && !this.headerRow){
 			this.arrowElement.style.marginLeft = left;
 			
 			this.groupList.forEach(function(child){
@@ -247,6 +261,8 @@ export default class Group{
 			if(index > -1){
 				this.groupList.splice(index, 1);
 			}
+
+			group.clearHeaderRows();
 			
 			if(!this.groupList.length){
 				if(this.parent){
@@ -501,6 +517,18 @@ export default class Group{
 		this.elementContents = this.generator(this.key, this.getRowCount(), data, this.getComponent());
 		
 		while(this.element.firstChild) this.element.removeChild(this.element.firstChild);
+
+		if(this.headerRow){
+			this.headerRow.deleteCells();
+			this.headerRow = false;
+		}
+
+		if(this.groupManager.columnHeadersEnabled()){
+			this.generateColumnHeaderContents(data);
+			return;
+		}
+
+		this.element.classList.remove("tabulator-group-columns");
 		
 		if(typeof this.elementContents === "string"){
 			this.element.innerHTML = this.elementContents;
@@ -509,6 +537,38 @@ export default class Group{
 		}
 		
 		this.element.insertBefore(this.arrowElement, this.element.firstChild);
+	}
+
+	generateColumnHeaderContents(data){
+		var titleColumn = this.groupManager.headerTitleColumn();
+
+		this.element.classList.add("tabulator-group-columns");
+
+		this.headerRow = this.groupManager.generateHeaderRow(data);
+
+		this.headerRow.cells.forEach((cell) => {
+			var element = cell.getElement();
+
+			if(cell.column === titleColumn){
+				element.classList.add("tabulator-group-title");
+
+				while(element.firstChild) element.removeChild(element.firstChild);
+
+				if(typeof this.elementContents === "string"){
+					element.innerHTML = this.elementContents;
+				}else{
+					element.appendChild(this.elementContents);
+				}
+
+				element.insertBefore(this.arrowElement, element.firstChild);
+			}
+
+			this.element.appendChild(element);
+		});
+
+		if(this.element.parentNode){
+			this.headerRow.rendered();
+		}
 	}
 	
 	getPath(path = []) {
@@ -602,7 +662,11 @@ export default class Group{
 	
 	deinitializeHeight(){}
 
-	rendered(){}
+	rendered(){
+		if(this.headerRow){
+			this.headerRow.rendered();
+		}
+	}
 	
 	//////////////// Object Generation /////////////////
 	getComponent(){

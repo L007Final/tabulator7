@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head>
+	<meta charset="UTF-8" />
+	<title>Tabulator Group Header Columns Test</title>
+	<link rel="stylesheet" href="../../dist/css/tabulator.min.css" />
+	<script src="../../dist/js/tabulator.js"></script>
+	<style>
+	body {
+		padding: 20px;
+		font-family: Arial, sans-serif;
+	}
+	#test-table {
+		width: 600px;
+	}
+	</style>
+</head>
+<body>
+	<h1>Tabulator Group Header Columns Test</h1>
+	<div id="test-table"></div>
+
+	<script>
+		window.testTable = new Tabulator("#test-table", {
+			height: 300,
+			groupBy: "region",
+			groupHeaderColumns: true,
+			data: [
+				{ id: 1, region: "North", name: "Alice", q1: 10, q2: 20, q3: 30 },
+				{ id: 2, region: "North", name: "Bob", q1: 15, q2: 25, q3: 35 },
+				{ id: 3, region: "South", name: "Charlie", q1: 5, q2: 10, q3: 15 },
+			],
+			columns: [
+				{ title: "Name", field: "name", width: 200, frozen: true },
+				{ title: "Q1", field: "q1", width: 250, groupHeaderCalc: "sum" },
+				{ title: "Q2", field: "q2", width: 250, groupHeaderCalc: "sum" },
+				{ title: "Q3", field: "q3", width: 250, groupHeaderCalc: "sum" },
+			],
+		});
+	</script>
+</body>
+</html>
