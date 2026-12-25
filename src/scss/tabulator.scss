@@ -1184,6 +1184,34 @@ $rangeHeaderTextHighlightBackground: #000000 !default; //header text color when 
 		&.tabulator-group-level-5{
 			padding-left:110px;
 		}
+
+		&.tabulator-group-columns{
+			padding:0;
+
+			.tabulator-group-title{
+				padding-left:10px;
+			}
+
+			&.tabulator-group-level-1 .tabulator-group-title{
+				padding-left:30px;
+			}
+
+			&.tabulator-group-level-2 .tabulator-group-title{
+				padding-left:50px;
+			}
+
+			&.tabulator-group-level-3 .tabulator-group-title{
+				padding-left:70px;
+			}
+
+			&.tabulator-group-level-4 .tabulator-group-title{
+				padding-left:90px;
+			}
+
+			&.tabulator-group-level-5 .tabulator-group-title{
+				padding-left:110px;
+			}
+		}
 		
 		.tabulator-group-toggle{
 			display: inline-block;

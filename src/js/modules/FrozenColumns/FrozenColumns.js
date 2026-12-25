@@ -127,6 +127,10 @@ export default class FrozenColumns extends Module{
 			if(group.calcs.bottom){
 				this.layoutRow(group.calcs.bottom);
 			}
+
+			if(group.headerRow){
+				this.layoutRow(group.headerRow);
+			}
 			
 			if(group.groupList && group.groupList.length){
 				this.layoutGroupCalcs(group.groupList);
