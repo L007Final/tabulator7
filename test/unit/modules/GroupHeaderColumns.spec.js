@@ -154,6 +154,86 @@ describe("Group header columns", () => {
 		expect(headerTexts(groupElements(table)[0])).toEqual(["North(3 items)", "", "", "2"]);
 	});
 
+	test("moves the title to the first visible column when its column is hidden", async () => {
+		table = await buildTable({groupHeaderColumns: true});
+
+		table.getColumn("city").hide();
+
+		const cells = headerCells(groupElements(table)[0]);
+
+		expect(cells[1].classList.contains("tabulator-group-title")).toBe(true);
+		expect(cells[1].querySelector(".tabulator-group-toggle")).not.toBeNull();
+
+		table.getColumn("city").show();
+
+		expect(headerCells(groupElements(table)[0])[0].classList.contains("tabulator-group-title")).toBe(true);
+	});
+
+	test("refreshes totals when the group header function returns an empty string", async () => {
+		table = await buildTable({groupHeaderColumns: true, groupHeader: () => ""});
+
+		table.getRow(1).update({sales: 15});
+
+		expect(headerTexts(groupElements(table)[0])[2]).toBe("65");
+	});
+
+	test("runs onRendered callbacks of header calc formatters", async () => {
+		const rendered = [];
+
+		table = await buildTable({groupHeaderColumns: true}, [
+			{title: "City", field: "city"},
+			{title: "Sales", field: "sales", groupHeaderCalc: "sum", groupHeaderCalcFormatter: (cell, params, onRendered) => {
+				onRendered(() => rendered.push(cell.getValue()));
+				return cell.getValue();
+			}},
+		]);
+
+		expect(rendered).toEqual([60, 40]);
+
+		table.getRow(4).update({sales: 45});
+
+		expect(rendered).toEqual([60, 40, 45]);
+	});
+
+	test("lays out frozen header cells without the column calcs module", async () => {
+		table = await buildTable({groupHeaderColumns: true}, [
+			{title: "City", field: "city", width: 120, frozen: true},
+			{title: "Region", field: "region", width: 100, frozen: true},
+			{title: "Sales", field: "sales", width: 80, groupHeaderCalc: "sum"},
+		]);
+
+		delete table.modules.columnCalcs;
+
+		table.getColumn("city").setWidth(150);
+
+		expect(headerCells(groupElements(table)[0])[1].style.left).toBe("150px");
+	});
+
+	test("keeps single block headers with virtual horizontal rendering", async () => {
+		const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+
+		table = await buildTable({groupHeaderColumns: true, renderHorizontal: "virtual"});
+
+		const [north] = groupElements(table);
+
+		expect(north.classList.contains("tabulator-group-columns")).toBe(false);
+		expect(headerCells(north)).toHaveLength(0);
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining("renderHorizontal"));
+
+		warn.mockRestore();
+	});
+
+	test("removes the header cells of a group whose last row is deleted", async () => {
+		table = await buildTable({groupHeaderColumns: true});
+
+		const sales = table.getColumn("sales")._column;
+		const before = sales.cells.length;
+
+		table.getRow(4).delete();
+
+		expect(sales.cells).toHaveLength(before - 2);
+	});
+
 	test("switches between modes at run time without leaving cells behind", async () => {
 		table = await buildTable();
 

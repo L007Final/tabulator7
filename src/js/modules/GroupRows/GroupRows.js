@@ -88,6 +88,8 @@ export default class GroupRows extends Module{
 			this.subscribe("column-moved", this.refreshGroupHeaders.bind(this));
 			this.subscribe("column-add", this.refreshGroupHeaders.bind(this));
 			this.subscribe("column-deleted", this.refreshGroupHeaders.bind(this));
+			this.subscribe("column-show", this.refreshGroupHeaders.bind(this));
+			this.subscribe("column-hide", this.refreshGroupHeaders.bind(this));
 			
 			this.registerDisplayHandler(this.displayHandler, 20);
 			
@@ -191,6 +193,10 @@ export default class GroupRows extends Module{
 			
 			if(groupHeader){
 				this.headerGenerator = Array.isArray(groupHeader) ? groupHeader : [groupHeader];
+			}
+
+			if(this.table.options.groupHeaderColumns && this.table.options.renderHorizontal === "virtual"){
+				console.warn("Group Header Columns - not supported with renderHorizontal set to virtual, using single block group headers");
 			}
 		}else{
 			this.groupList = [];
@@ -625,6 +631,10 @@ export default class GroupRows extends Module{
 		return output;
 	}
 	
+	columnHeadersEnabled(){
+		return !!this.table.options.groupHeaderColumns && this.table.options.renderHorizontal !== "virtual";
+	}
+
 	headerTitleColumn(){
 		var setting = this.table.options.groupHeaderColumns,
 		column = typeof setting === "string" ? this.table.columnManager.getColumnByField(setting) : false;
@@ -724,7 +734,7 @@ export default class GroupRows extends Module{
 	refreshGroupHeaders(){
 		var refresh = (groups) => {
 			groups.forEach((group) => {
-				if(group.element && group.elementContents){
+				if(group.headerRow){
 					group.generateGroupHeaderContents();
 				}
 
@@ -732,7 +742,7 @@ export default class GroupRows extends Module{
 			});
 		};
 
-		if(this.table.options.groupBy && this.table.options.groupHeaderColumns){
+		if(this.table.options.groupBy && this.columnHeadersEnabled()){
 			refresh(this.groupList);
 		}
 	}
@@ -740,11 +750,11 @@ export default class GroupRows extends Module{
 	refreshRowGroupHeaders(cell){
 		var group;
 
-		if(this.table.options.groupBy && this.table.options.groupHeaderColumns && cell.row.type === "row"){
+		if(this.table.options.groupBy && this.columnHeadersEnabled() && cell.row.type === "row"){
 			group = this.getRowGroup(cell.row);
 
 			while(group){
-				if(group.element && group.elementContents){
+				if(group.headerRow){
 					group.generateGroupHeaderContents();
 				}
 
@@ -782,6 +792,8 @@ export default class GroupRows extends Module{
 			if(index > -1){
 				this.groupList.splice(index, 1);
 			}
+
+			group.clearHeaderRows();
 		}
 	}
 	

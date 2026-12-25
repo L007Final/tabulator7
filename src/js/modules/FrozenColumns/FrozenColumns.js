@@ -111,10 +111,10 @@ export default class FrozenColumns extends Module{
 			if(this.table.modules.columnCalcs.botInitialized && this.table.modules.columnCalcs.botRow){
 				this.layoutRow(this.table.modules.columnCalcs.botRow);
 			}
-			
-			if(this.table.modExists("groupRows")){
-				this.layoutGroupCalcs(this.table.modules.groupRows.getGroups());
-			}
+		}
+
+		if(this.table.modExists("groupRows")){
+			this.layoutGroupCalcs(this.table.modules.groupRows.getGroups());
 		}
 	}
 	

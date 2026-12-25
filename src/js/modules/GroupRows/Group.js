@@ -261,6 +261,8 @@ export default class Group{
 			if(index > -1){
 				this.groupList.splice(index, 1);
 			}
+
+			group.clearHeaderRows();
 			
 			if(!this.groupList.length){
 				if(this.parent){
@@ -521,7 +523,7 @@ export default class Group{
 			this.headerRow = false;
 		}
 
-		if(this.groupManager.table.options.groupHeaderColumns){
+		if(this.groupManager.columnHeadersEnabled()){
 			this.generateColumnHeaderContents(data);
 			return;
 		}
@@ -563,6 +565,10 @@ export default class Group{
 
 			this.element.appendChild(element);
 		});
+
+		if(this.element.parentNode){
+			this.headerRow.rendered();
+		}
 	}
 	
 	getPath(path = []) {
@@ -656,7 +662,11 @@ export default class Group{
 	
 	deinitializeHeight(){}
 
-	rendered(){}
+	rendered(){
+		if(this.headerRow){
+			this.headerRow.rendered();
+		}
+	}
 	
 	//////////////// Object Generation /////////////////
 	getComponent(){

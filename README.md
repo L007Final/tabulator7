@@ -75,7 +75,7 @@ var table = new Tabulator("#example-table", {
 
 `groupHeaderColumns:true` puts the group title, toggle arrow and row count in the first visible column. Pass a field name, such as `groupHeaderColumns:"name"`, to use another column. The other columns show the result of their `groupHeaderCalc`, which takes the same built in calculations as `topCalc` (`sum`, `avg`, `min`, `max`, `count`, `concat`, `unique`) or a function `(values, data, params)`. `groupHeaderCalcParams`, `groupHeaderCalcFormatter` and `groupHeaderCalcFormatterParams` work like their `topCalc` counterparts.
 
-Nested groups calculate over all of their rows, the cells follow column widths, moves and frozen columns, and the values update when a cell is edited. Switch modes at run time with `table.setGroupHeaderColumns(true)` or `table.setGroupHeaderColumns(false)`.
+Nested groups calculate over all of their rows, the cells follow column widths, moves and frozen columns, and the values update when a cell is edited. Switch modes at run time with `table.setGroupHeaderColumns(true)` or `table.setGroupHeaderColumns(false)`. With `renderHorizontal:"virtual"` the single block header is kept.
 
 ### Fixes
 - Clicking an editable cell with `selectableRange` keeps its editor open, and a fill drag commits an open edit first.
