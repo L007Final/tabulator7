@@ -46,6 +46,10 @@ export default class FillHandle extends CoreFeature {
 
 		if (this.chain("edit-check-editing")) {
 			this.rangeManager.restoreFocus();
+
+			if (this.chain("edit-check-editing")) {
+				return;
+			}
 		}
 
 		this.isActive = true;
