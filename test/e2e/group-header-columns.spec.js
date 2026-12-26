@@ -42,4 +42,39 @@ test.describe("Group header columns", () => {
 		await expect(page.locator(".tabulator-row:not(.tabulator-group)")).toHaveCount(1);
 		await expect(group(page, 0).locator('.tabulator-cell[tabulator-field="q1"]')).toHaveText("25");
 	});
+
+	test("collapses the group when the arrow click also commits an edit", async ({ page }) => {
+		await page.locator('.tabulator-row:not(.tabulator-group) .tabulator-cell[tabulator-field="q1"]').first().click();
+		await page.keyboard.press("Control+A");
+		await page.keyboard.type("20");
+		await group(page, 0).locator(".tabulator-group-toggle").click();
+
+		await expect(page.locator(".tabulator-row:not(.tabulator-group)")).toHaveCount(1);
+		await expect(group(page, 0).locator('.tabulator-cell[tabulator-field="q1"]')).toHaveText("35");
+	});
+
+	test("updates the totals when Tab commits an edit and opens the next editor", async ({ page }) => {
+		await page.locator('.tabulator-row:not(.tabulator-group) .tabulator-cell[tabulator-field="q1"]').first().click();
+		await page.keyboard.press("Control+A");
+		await page.keyboard.type("20");
+		await page.keyboard.press("Tab");
+
+		await expect(page.locator(".tabulator-cell.tabulator-editing")).toHaveCount(1);
+		await expect(group(page, 0).locator('.tabulator-cell[tabulator-field="q1"]')).toHaveText("35");
+	});
+
+	test("lines the header cells up with the columns after they are replaced", async ({ page }) => {
+		await page.evaluate(() => window.testTable.setColumns([
+			{ title: "Name", field: "name", width: 120, frozen: true },
+			{ title: "Q3", field: "q3", width: 180, groupHeaderCalc: "sum" },
+		]));
+
+		const header = group(page, 0).locator(".tabulator-cell");
+		const cells = page.locator(".tabulator-row:not(.tabulator-group)").first().locator(".tabulator-cell");
+
+		await expect(header).toHaveCount(2);
+		await expect(header.nth(1)).toHaveText("65");
+		await expect(header.nth(0)).toHaveClass(/tabulator-frozen/);
+		expect((await header.nth(1).boundingBox()).x).toBeCloseTo((await cells.nth(1).boundingBox()).x, 0);
+	});
 });

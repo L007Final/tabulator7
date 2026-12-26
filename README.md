@@ -75,9 +75,10 @@ var table = new Tabulator("#example-table", {
 
 `groupHeaderColumns:true` puts the group title, toggle arrow and row count in the first visible column. Pass a field name, such as `groupHeaderColumns:"name"`, to use another column. The other columns show the result of their `groupHeaderCalc`, which takes the same built in calculations as `topCalc` (`sum`, `avg`, `min`, `max`, `count`, `concat`, `unique`) or a function `(values, data, params)`. `groupHeaderCalcParams`, `groupHeaderCalcFormatter` and `groupHeaderCalcFormatterParams` work like their `topCalc` counterparts.
 
-Nested groups calculate over all of their rows, the cells follow column widths, moves and frozen columns, and the values update when a cell is edited. Switch modes at run time with `table.setGroupHeaderColumns(true)` or `table.setGroupHeaderColumns(false)`. With `renderHorizontal:"virtual"` the single block header is kept.
+Nested groups calculate over all of their rows, the cells follow column widths, moves and frozen columns, and the values update when a cell is edited. Bulk updates recalculate each header once, after the update call returns, so wait for its promise before reading a header. With `dataTree` and `dataTreeChildColumnCalcs`, expanded child rows are included in the calculations. Switch modes at run time with `table.setGroupHeaderColumns(true)` or `table.setGroupHeaderColumns(false)`. With `renderHorizontal:"virtual"` the single block header is kept.
 
 ### Fixes
+- Group calc rows include child rows when a data tree row is expanded with `dataTreeChildColumnCalcs`.
 - Clicking an editable cell with `selectableRange` keeps its editor open, and a fill drag commits an open edit first.
 - Export no longer replaces the row element passed to `rowFormatter`, and the xlsx sheet range covers every exported column.
 - The `unique` column calculation counts `false` and `0` and ignores empty cells.
