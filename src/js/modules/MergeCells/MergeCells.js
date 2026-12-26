@@ -59,7 +59,7 @@ export default class MergeCells extends Module{
 		this.subscribe("column-hide", this.refresh.bind(this));
 		this.subscribe("column-moved", this.refresh.bind(this));
 		this.subscribe("column-deleted", this.refresh.bind(this));
-		this.subscribe("columns-loaded", this.refresh.bind(this));
+		this.subscribe("columns-loaded", this.columnsLoaded.bind(this));
 		this.subscribe("columns-collapsed", this.refresh.bind(this));
 		this.subscribe("history-undo", this.refresh.bind(this));
 		this.subscribe("history-redo", this.refresh.bind(this));
@@ -279,6 +279,18 @@ export default class MergeCells extends Module{
 		this.definitions = this.definitions.filter((definition) => {
 			return typeof definition.row !== "object";
 		});
+
+		this.invalidate();
+	}
+
+	//rows still hold the cells of the old columns, merges are laid out again as the rows are rebuilt
+	columnsLoaded(){
+		this.releasePinnedRows();
+		this.clippedMerges.clear();
+		this.pendingLayouts.clear();
+
+		this.merges = [];
+		this.lookup = new Map();
 
 		this.invalidate();
 	}
