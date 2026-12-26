@@ -526,7 +526,7 @@ export default class SelectRange extends Module {
 	navigate(jump, expand, dir) {
 		var moved = false,
 		range, rangeEdge, prevRect, nextRow, nextCol, row, column, bounds,
-		rowRect, rowManagerRect, columnRect, columnManagerRect;
+		rowRect, rowManagerRect, columnRect, columnManagerRect, pinned;
 		
 		// Don't navigate while editing
 		if (this.table.modules.edit && this.table.modules.edit.currentCell) {
@@ -632,18 +632,19 @@ export default class SelectRange extends Module {
 			columnRect = column.getElement().getBoundingClientRect();
 			rowManagerRect = this.table.rowManager.getElement().getBoundingClientRect();
 			columnManagerRect = this.table.columnManager.getElement().getBoundingClientRect();
+			pinned = this.confirm("row-pinned", [row]);
 			
-			if(!(rowRect.top >= rowManagerRect.top && rowRect.bottom <= rowManagerRect.bottom)){
-				if(row.getElement().parentNode && column.getElement().parentNode && !this.confirm("row-pinned", [row])){
+			if(pinned || !(rowRect.top >= rowManagerRect.top && rowRect.bottom <= rowManagerRect.bottom)){
+				if(row.getElement().parentNode && column.getElement().parentNode && !pinned){
 					// Use faster autoScroll when the elements are on the DOM
 					this.autoScroll(range, row.getElement(), column.getElement());
 				}else{
-					row.getComponent().scrollTo(undefined, false);
+					row.getComponent().scrollTo(undefined, pinned);
 				}
 			}
 
 			if(!(columnRect.left >= columnManagerRect.left + this.getRowHeaderWidth() && columnRect.right <= columnManagerRect.right)){
-				if(row.getElement().parentNode && column.getElement().parentNode && !this.confirm("row-pinned", [row])){
+				if(row.getElement().parentNode && column.getElement().parentNode){
 					// Use faster autoScroll when the elements are on the DOM
 					this.autoScroll(range, row.getElement(), column.getElement());
 				}else{

@@ -506,7 +506,12 @@ $rangeHeaderTextHighlightBackground: #000000 !default; //header text color when 
 				.tabulator-row{
 					position: absolute;
 					top: inherit;
-					inset-inline-start: 0;
+				}
+				
+				.tabulator-merged:not(.tabulator-merged-pinned){
+					height: auto !important;
+					margin-bottom: 0 !important;
+					padding-block: 0 !important;
 				}
 			}
 		}

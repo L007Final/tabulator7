@@ -109,5 +109,37 @@ test.describe("Merged cells", () => {
 			await expect(page.locator(".tabulator-merged-pinned-rows")).toHaveCount(0);
 			await expect(cell(page, 0, "region")).toHaveText("North");
 		});
+
+		test("can be selected and left with the keyboard while its first row is scrolled out", async ({ page }) => {
+			await scrollTo(page, 3000);
+			await expect.poll(() => contentAt(page, 200)).toEqual({ text: "North", inView: true });
+
+			const holder = await page.locator(".tabulator-tableholder").boundingBox();
+			const selected = () => page.evaluate(() => window.testTable.getRanges()[0].getCells().flat().map(cell => [cell.getRow().getIndex(), cell.getField()]));
+
+			await page.mouse.click(holder.x + 150, holder.y + 200);
+			expect((await selected())[0]).toEqual([1, "region"]);
+
+			await page.keyboard.press("ArrowRight");
+			expect(await selected()).toEqual([[1, "city"]]);
+			await expect(cell(page, 0, "city")).toBeInViewport();
+		});
+
+		test("ends a shorter merge from the same row without adding scroll height", async ({ page }) => {
+			await page.evaluate(() => window.testTable.mergeCells(1, "id", 150));
+
+			for (let top = 0; top <= 6800; top += 400) {
+				await scrollTo(page, top);
+				await page.waitForTimeout(20);
+			}
+
+			await expect(page.locator(".tabulator-merged-pinned-rows .tabulator-row")).toHaveCount(1);
+
+			const overflow = await page.evaluate(() => {
+				return document.querySelector(".tabulator-tableholder").scrollHeight - document.querySelector(".tabulator-table").offsetHeight;
+			});
+
+			expect(overflow).toBeLessThanOrEqual(20);
+		});
 	});
 });

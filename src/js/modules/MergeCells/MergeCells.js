@@ -63,6 +63,7 @@ export default class MergeCells extends Module{
 		this.subscribe("columns-collapsed", this.refresh.bind(this));
 		this.subscribe("history-undo", this.refresh.bind(this));
 		this.subscribe("history-redo", this.refresh.bind(this));
+		this.subscribe("rows-visible", this.visibleRows.bind(this));
 		this.subscribe("row-pinned", this.isRowPinned.bind(this));
 		this.subscribe("scroll-vertical", this.positionMerges.bind(this));
 		this.subscribe("render-virtual-fill", this.positionMerges.bind(this));
@@ -581,8 +582,16 @@ export default class MergeCells extends Module{
 		return rows.filter(row => row.element && row.element.parentNode === this.table.rowManager.tableElement);
 	}
 
+	pinnedRows(){
+		return new Set(Array.from(this.pinnedMerges.keys(), merge => merge.row));
+	}
+
 	isRowPinned(row){
-		return Array.from(this.pinnedMerges.keys()).some(merge => merge.row === row);
+		return this.pinnedRows().has(row);
+	}
+
+	visibleRows(viewable, rows){
+		return rows.concat(Array.from(this.pinnedRows()));
 	}
 
 	rowSpanMerges(row){
@@ -688,9 +697,9 @@ export default class MergeCells extends Module{
 
 	renderPinnedColumns(){
 		if(this.pinnedMerges.size){
-			new Set(Array.from(this.pinnedMerges.keys(), merge => merge.row)).forEach((row) => {
+			this.pinnedRows().forEach((row) => {
 				if(row.initialized){
-					this.table.columnManager.renderer.rerenderRowCells(row, true);
+					this.table.columnManager.renderer.rerenderRowCells(row);
 				}
 			});
 
