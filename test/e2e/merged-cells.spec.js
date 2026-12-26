@@ -197,5 +197,32 @@ test.describe("Merged cells", () => {
 			await scrollTo(page, 3000);
 			await expect.poll(() => contentAt(page, 200)).toEqual({ text: "North", inView: true });
 		});
+
+		test("keeps an open edit when the columns are replaced after a scroll", async ({ page }) => {
+			const errors = [];
+
+			page.on("pageerror", error => errors.push(error.message));
+
+			await page.evaluate(() => window.testTable.updateColumnDefinition("sales", { editor: "input" }));
+			await scrollTo(page, 3000);
+			await expect(page.locator(".tabulator-merged-pinned-rows .tabulator-row")).toHaveCount(1);
+
+			const id = await page.evaluate(() => {
+				const editing = window.testTable.getRows("visible").filter(row => row.getIndex() !== 1)[5].getCell("sales");
+
+				editing.edit();
+				editing.getElement().querySelector("input").value = "777";
+				window.testTable.setColumns([
+					{ title: "Sales", field: "sales", width: 100 },
+					{ title: "Region", field: "region", width: 120, mergeCells: true },
+				]);
+
+				return editing.getRow().getIndex();
+			});
+
+			expect(errors).toEqual([]);
+			expect(await page.evaluate(id => window.testTable.getRow(id).getData().sales, id)).toBe("777");
+			await expect(cell(page, 0, "region")).toHaveClass(/tabulator-merged(?!-)/);
+		});
 	});
 });
