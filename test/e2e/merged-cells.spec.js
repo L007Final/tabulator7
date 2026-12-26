@@ -63,4 +63,83 @@ test.describe("Merged cells", () => {
 		await expect(cell(page, 1, "region")).toHaveClass(/tabulator-merged(?!-)/);
 		await expect(cell(page, 2, "region")).toHaveClass(/tabulator-merged-hidden/);
 	});
+
+	test.describe("taller than the rendered rows", () => {
+		test.beforeEach(async ({ page }) => {
+			await page.evaluate(async () => {
+				await window.testTable.setData(Array.from({ length: 400 }, (_, i) => ({ id: i + 1, region: i < 300 ? "North" : "South", city: "City " + i, sales: i })));
+			});
+		});
+
+		const scrollTo = (page, top) => page.evaluate((top) => {
+			document.querySelector(".tabulator-tableholder").scrollTop = top;
+		}, top);
+
+		const contentAt = (page, y) => page.evaluate((y) => {
+			const holder = document.querySelector(".tabulator-tableholder").getBoundingClientRect();
+			const element = document.elementFromPoint(holder.left + 150, holder.top + y).closest(".tabulator-cell");
+
+			if (!element) {
+				return null;
+			}
+
+			const range = document.createRange();
+
+			range.selectNodeContents(element);
+
+			const text = range.getBoundingClientRect();
+
+			return { text: element.textContent, inView: text.top >= holder.top && text.bottom <= holder.bottom };
+		}, y);
+
+		for (const top of [500, 3000, 6000]) {
+			test(`shows its value when scrolled to ${top}`, async ({ page }) => {
+				await scrollTo(page, top);
+
+				await expect.poll(() => contentAt(page, 10)).toEqual({ text: "North", inView: true });
+				await expect.poll(() => contentAt(page, 200)).toEqual({ text: "North", inView: true });
+			});
+		}
+
+		test("keeps its first row in the table until it is scrolled back to the top", async ({ page }) => {
+			await scrollTo(page, 3000);
+			await expect(page.locator(".tabulator-merged-pinned-rows .tabulator-row")).toHaveCount(1);
+
+			await scrollTo(page, 0);
+			await expect(page.locator(".tabulator-merged-pinned-rows")).toHaveCount(0);
+			await expect(cell(page, 0, "region")).toHaveText("North");
+		});
+
+		test("can be selected and left with the keyboard while its first row is scrolled out", async ({ page }) => {
+			await scrollTo(page, 3000);
+			await expect.poll(() => contentAt(page, 200)).toEqual({ text: "North", inView: true });
+
+			const holder = await page.locator(".tabulator-tableholder").boundingBox();
+			const selected = () => page.evaluate(() => window.testTable.getRanges()[0].getCells().flat().map(cell => [cell.getRow().getIndex(), cell.getField()]));
+
+			await page.mouse.click(holder.x + 150, holder.y + 200);
+			expect((await selected())[0]).toEqual([1, "region"]);
+
+			await page.keyboard.press("ArrowRight");
+			expect(await selected()).toEqual([[1, "city"]]);
+			await expect(cell(page, 0, "city")).toBeInViewport();
+		});
+
+		test("ends a shorter merge from the same row without adding scroll height", async ({ page }) => {
+			await page.evaluate(() => window.testTable.mergeCells(1, "id", 150));
+
+			for (let top = 0; top <= 6800; top += 400) {
+				await scrollTo(page, top);
+				await page.waitForTimeout(20);
+			}
+
+			await expect(page.locator(".tabulator-merged-pinned-rows .tabulator-row")).toHaveCount(1);
+
+			const overflow = await page.evaluate(() => {
+				return document.querySelector(".tabulator-tableholder").scrollHeight - document.querySelector(".tabulator-table").offsetHeight;
+			});
+
+			expect(overflow).toBeLessThanOrEqual(20);
+		});
+	});
 });

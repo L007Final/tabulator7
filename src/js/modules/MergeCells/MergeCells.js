@@ -13,6 +13,10 @@ export default class MergeCells extends Module{
 		this.lookup = new Map();
 		this.styledCells = new Set();
 		this.pendingLayouts = new Set();
+		this.pinnedMerges = new Map();
+		this.clippedMerges = new Map();
+		this.pinnedRowsElement = this.createPinnedRowsElement();
+		this.offsetCells = new Set();
 		this.dirty = true;
 
 		this.registerTableOption("mergeCells", false);
@@ -39,7 +43,7 @@ export default class MergeCells extends Module{
 		this.registerTableFunction("getMergedCells", this.getMergedCells.bind(this));
 
 		this.subscribe("data-refreshing", this.invalidate.bind(this));
-		this.subscribe("data-refreshed", this.validate.bind(this));
+		this.subscribe("data-refreshed", this.dataRefreshed.bind(this));
 		this.subscribe("row-delete", this.invalidate.bind(this));
 		this.subscribe("row-deleted", this.rowDeleted.bind(this));
 		this.subscribe("rows-wipe", this.rowsWiped.bind(this));
@@ -56,6 +60,25 @@ export default class MergeCells extends Module{
 		this.subscribe("column-moved", this.refresh.bind(this));
 		this.subscribe("column-deleted", this.refresh.bind(this));
 		this.subscribe("columns-loaded", this.refresh.bind(this));
+		this.subscribe("columns-collapsed", this.refresh.bind(this));
+		this.subscribe("history-undo", this.refresh.bind(this));
+		this.subscribe("history-redo", this.refresh.bind(this));
+		this.subscribe("rows-visible", this.visibleRows.bind(this));
+		this.subscribe("row-pinned", this.isRowPinned.bind(this));
+		this.subscribe("scroll-vertical", this.positionMerges.bind(this));
+		this.subscribe("render-virtual-fill", this.positionMerges.bind(this));
+
+		if(this.table.options.renderHorizontal === "virtual"){
+			this.subscribe("scroll-horizontal", this.renderPinnedColumns.bind(this));
+		}
+	}
+
+	createPinnedRowsElement(){
+		var element = document.createElement("div");
+
+		element.classList.add("tabulator-merged-pinned-rows");
+
+		return element;
 	}
 
 	///////////////////////////////////
@@ -229,6 +252,12 @@ export default class MergeCells extends Module{
 	refresh(){
 		this.dirty = true;
 		this.validate();
+		this.positionMerges();
+	}
+
+	dataRefreshed(){
+		this.validate();
+		this.positionMerges();
 	}
 
 	validate(){
@@ -269,14 +298,17 @@ export default class MergeCells extends Module{
 	generateMerges(){
 		var result;
 
+		this.releasePinnedRows();
+
 		this.styledCells.forEach((cell) => {
 			this.clearCell(cell);
 		});
 
 		this.styledCells.clear();
 		this.pendingLayouts.clear();
+		this.clippedMerges.clear();
 
-		result = this.calculateMerges(this.table.rowManager.getDisplayRows());
+		result = this.calculateMerges(this.table.rowManager.getDisplayRows(), !this.columnsCollapsed());
 
 		this.lookup = result.lookup;
 		this.merges = result.merges;
@@ -290,9 +322,14 @@ export default class MergeCells extends Module{
 		});
 	}
 
-	calculateMerges(rows){
+	//collapsed columns are listed inside each row, a cell spanning rows would cover them
+	columnsCollapsed(){
+		return this.table.options.responsiveLayout === "collapse" && this.table.modExists("responsiveLayout") && !!this.table.modules.responsiveLayout.hiddenColumns.length;
+	}
+
+	calculateMerges(rows, spanRows = true){
 		var columns = this.table.columnManager.columnsByIndex.filter(column => column.visible),
-		autoColumns = this.autoColumns(),
+		autoColumns = spanRows ? this.autoColumns() : [],
 		result = {lookup:new Map(), merges:[]},
 		positions;
 
@@ -311,6 +348,7 @@ export default class MergeCells extends Module{
 			column = this.table.columnManager.findColumn(definition.column),
 			rowIndex = positions.get(row),
 			columnIndex = columns.indexOf(column),
+			rowSpan = spanRows ? definition.rowSpan : 1,
 			mergeRows = [],
 			mergeColumns;
 
@@ -318,7 +356,7 @@ export default class MergeCells extends Module{
 				return;
 			}
 
-			for(let i = rowIndex; i < rows.length && mergeRows.length < definition.rowSpan; i++){
+			for(let i = rowIndex; i < rows.length && mergeRows.length < rowSpan; i++){
 				if(rows[i].type !== "row"){
 					break;
 				}
@@ -445,6 +483,8 @@ export default class MergeCells extends Module{
 				element.style.marginLeft = "";
 				element.style.marginRight = "";
 				element.style.marginBottom = "";
+				element.style.paddingTop = "";
+				element.style.paddingBottom = "";
 			}
 
 			element.classList.remove("tabulator-merged-hidden");
@@ -457,6 +497,7 @@ export default class MergeCells extends Module{
 
 	layoutMerge(merge){
 		var cell = this.anchorCell(merge),
+		rendered = this.pinnedMerges.get(merge) || this.clippedMerges.get(merge),
 		width = 0,
 		height = 0;
 
@@ -474,14 +515,18 @@ export default class MergeCells extends Module{
 		}
 
 		if(merge.rows.length > 1 && cell.height){
-			merge.rows.forEach((row, i) => {
-				height += i < merge.rows.length - 1 ? row.getHeight() : row.height;
-			});
-
-			if(height > cell.height){
-				cell.element.style.height = height + "px";
-				cell.element.style.marginBottom = (cell.height - height) + "px";
+			if(rendered){
+				height = rendered.last.element.offsetTop + rendered.last.height - rendered.first.element.offsetTop;
+			}else{
+				merge.rows.forEach((row, i) => {
+					height += (i < merge.rows.length - 1 ? row.getHeight() : row.height) || 0;
+				});
 			}
+
+			height = Math.max(height, cell.height);
+
+			cell.element.style.height = height + "px";
+			cell.element.style.marginBottom = height > cell.height ? (cell.height - height) + "px" : "";
 		}
 	}
 
@@ -495,6 +540,8 @@ export default class MergeCells extends Module{
 		if(merge){
 			if(height === "" && merge.row === cell.row && merge.column === cell.column){
 				cell.element.style.marginBottom = "";
+				cell.element.style.paddingTop = "";
+				cell.element.style.paddingBottom = "";
 			}else{
 				this.queueLayout(merge);
 			}
@@ -525,5 +572,222 @@ export default class MergeCells extends Module{
 		merges.forEach((merge) => {
 			this.layoutMerge(merge);
 		});
+
+		this.positionMerges();
+	}
+
+	renderedRows(){
+		var rows = this.table.rowManager.renderer.visibleRows(true);
+
+		return rows.filter(row => row.element && row.element.parentNode === this.table.rowManager.tableElement);
+	}
+
+	pinnedRows(){
+		return new Set(Array.from(this.pinnedMerges.keys(), merge => merge.row));
+	}
+
+	isRowPinned(row){
+		return this.pinnedRows().has(row);
+	}
+
+	visibleRows(viewable, rows){
+		return rows.concat(Array.from(this.pinnedRows()));
+	}
+
+	rowSpanMerges(row){
+		var merges = new Set(),
+		rowLookup = this.lookup.get(row);
+
+		if(rowLookup){
+			rowLookup.forEach((entry) => {
+				if(entry.merge.rows.length > 1){
+					merges.add(entry.merge);
+				}
+			});
+		}
+
+		return merges;
+	}
+
+	positionMerges(){
+		var rows;
+
+		if(this.merges.length || this.pinnedMerges.size){
+			rows = this.renderedRows();
+
+			this.pinMerges(rows);
+			this.clipMerges(rows);
+			this.offsetContents(rows);
+		}
+	}
+
+	//the virtual renderer removes rows above the viewport, so keep the row holding a merge that is still in view
+	pinMerges(rows){
+		var first = rows[0],
+		merges = [],
+		released;
+
+		if(first){
+			merges = Array.from(this.rowSpanMerges(first)).filter(merge => merge.row !== first);
+		}
+
+		released = this.releasePinnedRows(merges.map(merge => merge.row));
+
+		released.filter(merge => !merges.includes(merge)).forEach((merge) => {
+			this.layoutMerge(merge);
+		});
+
+		if(merges.length){
+			this.pinnedRowsElement.style.top = first.element.offsetTop + "px";
+
+			if(!this.pinnedRowsElement.parentNode){
+				this.table.rowManager.tableElement.appendChild(this.pinnedRowsElement);
+			}
+
+			merges.forEach((merge) => {
+				this.pinMerge(merge, first, rows);
+			});
+		}else if(this.pinnedRowsElement.parentNode){
+			this.pinnedRowsElement.parentNode.removeChild(this.pinnedRowsElement);
+		}
+	}
+
+	//end a merge at the last rendered row, its other rows are not in the table yet
+	clipMerges(rows){
+		var last = rows[rows.length - 1],
+		previous = Array.from(this.clippedMerges.keys());
+
+		this.clippedMerges.clear();
+
+		if(last){
+			this.rowSpanMerges(last).forEach((merge) => {
+				if(!this.pinnedMerges.has(merge) && merge.rows[merge.rows.length - 1] !== last){
+					this.clippedMerges.set(merge, {first:merge.row, last:last});
+				}
+			});
+		}
+
+		new Set([...previous, ...this.clippedMerges.keys()]).forEach((merge) => {
+			this.layoutMerge(merge);
+		});
+	}
+
+	pinMerge(merge, first, rows){
+		var row = merge.row,
+		covered = rows.filter(item => this.findMerge(item, merge.column) === merge);
+
+		if(!row.initialized){
+			row.initialize();
+		}
+
+		this.pinnedMerges.set(merge, {first:first, last:covered[covered.length - 1]});
+
+		if(row.element.parentNode !== this.pinnedRowsElement){
+			this.pinnedRowsElement.appendChild(row.element);
+			row.rendered();
+		}
+
+		if(!this.anchorCell(merge).height){
+			row.normalizeHeight(true);
+		}
+
+		this.anchorCell(merge).element.classList.add("tabulator-merged-pinned");
+		this.layoutMerge(merge);
+	}
+
+	renderPinnedColumns(){
+		if(this.pinnedMerges.size){
+			this.pinnedRows().forEach((row) => {
+				if(row.initialized){
+					this.table.columnManager.renderer.rerenderRowCells(row);
+				}
+			});
+
+			this.positionMerges();
+		}
+	}
+
+	releasePinnedRows(keep = []){
+		var merges = Array.from(this.pinnedMerges.keys());
+
+		this.pinnedMerges.clear();
+
+		merges.forEach((merge) => {
+			var row = merge.row,
+			cell = this.anchorCell(merge);
+
+			if(cell && cell.element){
+				cell.element.classList.remove("tabulator-merged-pinned");
+			}
+
+			if(row.element && row.element.parentNode === this.pinnedRowsElement && !keep.includes(row)){
+				row.detachElement();
+			}
+		});
+
+		return merges;
+	}
+
+	//keep the contents of a merge inside the part of it that is in view
+	offsetContents(rows){
+		var holder = this.table.rowManager.element,
+		top = holder.scrollTop,
+		bottom = top + holder.clientHeight,
+		merges;
+
+		this.offsetCells.forEach((cell) => {
+			if(cell.element){
+				cell.element.style.paddingTop = "";
+				cell.element.style.paddingBottom = "";
+			}
+		});
+
+		this.offsetCells.clear();
+
+		if(!rows.length || !holder.clientHeight){
+			return;
+		}
+
+		merges = new Set([...this.rowSpanMerges(this.rowAtOffset(rows, top)), ...this.rowSpanMerges(this.rowAtOffset(rows, bottom))]);
+
+		merges.forEach((merge) => {
+			var cell = this.anchorCell(merge),
+			start, spare, above, below, style;
+
+			if(cell && cell.element){
+				start = merge.row.element.offsetTop;
+				spare = parseFloat(cell.element.style.height) - cell.height;
+				above = Math.min(Math.max(top - start, 0), spare);
+				below = Math.min(Math.max(start + spare + cell.height - bottom, 0), spare - above);
+
+				if(above > 0 || below > 0){
+					style = window.getComputedStyle(cell.element);
+					above += parseFloat(style.paddingTop);
+					below += parseFloat(style.paddingBottom);
+
+					cell.element.style.paddingTop = above + "px";
+					cell.element.style.paddingBottom = below + "px";
+					this.offsetCells.add(cell);
+				}
+			}
+		});
+	}
+
+	rowAtOffset(rows, offset){
+		var low = 0,
+		high = rows.length - 1,
+		middle;
+
+		while(low < high){
+			middle = Math.ceil((low + high) / 2);
+
+			if(rows[middle].element.offsetTop <= offset){
+				low = middle;
+			}else{
+				high = middle - 1;
+			}
+		}
+
+		return rows[low];
 	}
 }

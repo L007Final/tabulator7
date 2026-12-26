@@ -499,6 +499,21 @@ $rangeHeaderTextHighlightBackground: #000000 !default; //header text color when 
 				}
 			}
 			
+			//rows kept in the table while a merged cell is taller than the rendered rows
+			.tabulator-merged-pinned-rows{
+				visibility: hidden;
+				
+				.tabulator-row{
+					position: absolute;
+					top: inherit;
+				}
+				
+				.tabulator-merged:not(.tabulator-merged-pinned){
+					height: auto !important;
+					margin-bottom: 0 !important;
+					padding-block: 0 !important;
+				}
+			}
 		}
 		
 		.tabulator-range-overlay {
@@ -912,6 +927,10 @@ $rangeHeaderTextHighlightBackground: #000000 !default; //header text color when 
 		
 		&.tabulator-merged-hidden{
 			visibility: hidden;
+		}
+		
+		&.tabulator-merged-pinned{
+			visibility: visible;
 		}
 		
 		&.tabulator-frozen{
