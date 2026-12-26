@@ -92,6 +92,7 @@ These bugs are in the Tabulator version this fork started from (6.7.1, commit [6
 | Export with `rowFormatter` | After an export, `row.getElement()` returns the exported row instead of the one in the table. | The table row is left alone. |
 | Xlsx download | The sheet range is one row and one column too large. | The range covers only the exported cells. |
 | `destroy()` during a scroll | Resizing a column and destroying a table with `renderHorizontal:"virtual"` in the middle of a scroll throws an error. | Scroll events that arrive after `destroy()` are ignored. |
+| `setColumns()` with `renderHorizontal:"virtual"` | On a table that is scrolled or has an open editor, it throws an error, can show the wrong cells and loses the open edit. | The new columns are shown and the open edit is saved, or cancelled if it fails validation. |
 | `nextDisplayRow` (internal) | Skips group headers even when `rowOnly` is not set. | Respects `rowOnly`. |
 
 Setup
