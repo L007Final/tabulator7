@@ -260,6 +260,12 @@ export default class ColumnManager extends CoreFeature {
 	}
 	
 	setColumns(cols, row){
+		var virtual = this.table.options.renderHorizontal === "virtual";
+
+		if(virtual){
+			this.closeEditor();
+		}
+
 		while(this.headersElement.firstChild) this.headersElement.removeChild(this.headersElement.firstChild);
 		
 		this.columns = [];
@@ -289,8 +295,21 @@ export default class ColumnManager extends CoreFeature {
 		}
 		
 		this.rerenderColumns(false, true);
+
+		//the redraw resets the scroll, which renders rows that must already hold the cells of the new columns
+		if(virtual){
+			this.table.rowManager.reinitialize();
+		}
 		
 		this.redraw(true);
+	}
+
+	//save the open edit, or cancel it if it cannot be saved, while its cell is still in the table
+	closeEditor(){
+		if(this.chain("edit-check-editing")){
+			this.table.rowManager.element.focus({preventScroll:true});
+			this.chain("edit-cancel-cell");
+		}
 	}
 	
 	_addColumn(definition, before, nextToColumn){

@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="UTF-8" />
+		<title>Tabulator Test</title>
+		<link rel="stylesheet" href="../../dist/css/tabulator.min.css" />
+		<script src="../../dist/js/tabulator.js"></script>
+		<style>
+		body {
+			padding: 20px;
+			font-family: Arial, sans-serif;
+		}
+		#test-table {
+			width: 600px;
+		}
+		</style>
+	</head>
+	<body>
+		<div id="test-table"></div>
+		<script>
+		window.testTable = new Tabulator("#test-table", {
+			height: 300,
+			renderHorizontal: "virtual",
+			data: Array.from({ length: 400 }, (_, i) => ({ id: i + 1, name: "Name " + (i + 1), age: i })),
+			columns: [
+				{ title: "ID", field: "id", width: 100 },
+				{ title: "Age", field: "age", width: 100, editor: "input", validator: "integer" },
+				...Array.from({ length: 40 }, (_, i) => ({ title: "C" + i, field: "c" + i, width: 90 })),
+			],
+		});
+		</script>
+	</body>
+</html>
