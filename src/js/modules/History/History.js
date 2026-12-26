@@ -123,6 +123,7 @@ export default class History extends Module{
 
 			this.index--;
 
+			this.dispatch("history-undo", action);
 			this.dispatchExternal("historyUndo", action.type, action.component.getComponent(), action.data);
 
 			return true;
@@ -141,6 +142,7 @@ export default class History extends Module{
 
 			History.redoers[action.type].call(this, action);
 
+			this.dispatch("history-redo", action);
 			this.dispatchExternal("historyRedo", action.type, action.component.getComponent(), action.data);
 
 			return true;

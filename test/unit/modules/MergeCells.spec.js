@@ -325,4 +325,57 @@ describe("MergeCells module", () => {
 
 		expect(holder.querySelectorAll("tbody tr")[0].children.length).toBe(4);
 	});
+
+	test("recalculates automatic merges after undo and redo of an edit", async () => {
+		table = await buildTable({
+			history: true,
+			columns: columns.map(column => ({...column, mergeCells: column.field === "region"})),
+		});
+
+		const spans = () => table.getMergedCells().map(merge => [merge.row.getIndex(), merge.rowSpan]);
+
+		table.getRow(5).getCell("region").setValue("South");
+		expect(spans()).toEqual([[1, 2], [3, 3]]);
+
+		table.undo();
+		expect(spans()).toEqual([[1, 2], [3, 2]]);
+		expect(cellElement(table, 5, "region").classList.contains("tabulator-merged-hidden")).toBe(false);
+
+		table.redo();
+		expect(spans()).toEqual([[1, 2], [3, 3]]);
+		expect(cellElement(table, 5, "region").classList.contains("tabulator-merged-hidden")).toBe(true);
+	});
+
+	test("recalculates automatic merges after undoing a row delete", async () => {
+		table = await buildTable({
+			history: true,
+			columns: columns.map(column => ({...column, mergeCells: column.field === "region"})),
+		});
+
+		table.deleteRow(4);
+		expect(table.getMergedCells().map(merge => merge.row.getIndex())).toEqual([1]);
+
+		table.undo();
+		expect(table.getMergedCells().map(merge => merge.row.getIndex())).toEqual([1, 3]);
+	});
+
+	test("does not span rows while columns are collapsed into them", async () => {
+		table = await buildTable({
+			responsiveLayout: "collapse",
+			columns: columns.map(column => ({...column, mergeCells: column.field === "region"})),
+			mergeCells: [{row: 1, column: "id", rowSpan: 2}],
+		});
+
+		const responsive = table.modules.responsiveLayout;
+		const sales = table.columnManager.getColumnByField("sales");
+
+		responsive.columns.filter(column => !column.visible).forEach(column => responsive.showColumn(column));
+		expect(table.getMergedCells().length).toBe(3);
+
+		responsive.hideColumn(sales);
+		expect(table.getMergedCells()).toEqual([]);
+
+		responsive.showColumn(sales);
+		expect(table.getMergedCells().length).toBe(3);
+	});
 });

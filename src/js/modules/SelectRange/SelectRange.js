@@ -634,7 +634,7 @@ export default class SelectRange extends Module {
 			columnManagerRect = this.table.columnManager.getElement().getBoundingClientRect();
 			
 			if(!(rowRect.top >= rowManagerRect.top && rowRect.bottom <= rowManagerRect.bottom)){
-				if(row.getElement().parentNode && column.getElement().parentNode){
+				if(row.getElement().parentNode && column.getElement().parentNode && !this.confirm("row-pinned", [row])){
 					// Use faster autoScroll when the elements are on the DOM
 					this.autoScroll(range, row.getElement(), column.getElement());
 				}else{
@@ -643,7 +643,7 @@ export default class SelectRange extends Module {
 			}
 
 			if(!(columnRect.left >= columnManagerRect.left + this.getRowHeaderWidth() && columnRect.right <= columnManagerRect.right)){
-				if(row.getElement().parentNode && column.getElement().parentNode){
+				if(row.getElement().parentNode && column.getElement().parentNode && !this.confirm("row-pinned", [row])){
 					// Use faster autoScroll when the elements are on the DOM
 					this.autoScroll(range, row.getElement(), column.getElement());
 				}else{

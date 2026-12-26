@@ -53,7 +53,7 @@ table.on("tableBuilt", function(){
 });
 ```
 
-Merges are recalculated after sorting, filtering and data changes, and they stop at group headers. Covered cells cannot be edited. Range selection, keyboard navigation, copy and the fill handle treat a merge as one block. Exports compute merges over the rows they include: xlsx, pdf and html downloads use the active rows of every local page by default, while print uses the visible rows unless `printRowRange` is set to `"active"`. Remote pages that are not loaded are not included. Csv and json downloads leave merges out.
+Merges are recalculated after sorting, filtering and data changes, and they stop at group headers. Covered cells cannot be edited. While `responsiveLayout:"collapse"` has columns collapsed, cells do not span rows, since the collapsed values are listed inside each row. Range selection, keyboard navigation, copy and the fill handle treat a merge as one block. Exports compute merges over the rows they include: xlsx, pdf and html downloads use the active rows of every local page by default, while print uses the visible rows unless `printRowRange` is set to `"active"`. Remote pages that are not loaded are not included. Csv and json downloads leave merges out.
 
 See `examples/12-merged-cells.html` for a working page.
 

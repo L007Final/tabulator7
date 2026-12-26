@@ -243,6 +243,8 @@ export default class ResponsiveLayout extends Module{
 		rows.forEach((row) => {
 			this.generateCollapsedRowContent(row);
 		});
+
+		this.dispatch("columns-collapsed");
 	}
 
 	generateCollapsedRowContent(row){
