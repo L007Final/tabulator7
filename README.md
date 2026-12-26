@@ -77,16 +77,22 @@ var table = new Tabulator("#example-table", {
 
 Nested groups calculate over all of their rows, the cells follow column widths, moves and frozen columns, and the values update when a cell is edited. Bulk updates recalculate each header once, after the update call returns, so wait for its promise before reading a header. With `dataTree` and `dataTreeChildColumnCalcs`, expanded child rows are included in the calculations. Switch modes at run time with `table.setGroupHeaderColumns(true)` or `table.setGroupHeaderColumns(false)`. With `renderHorizontal:"virtual"` the single block header is kept.
 
-### Fixes
-- Group calc rows include child rows when a data tree row is expanded with `dataTreeChildColumnCalcs`.
-- Clicking an editable cell with `selectableRange` keeps its editor open, and a fill drag commits an open edit first.
-- Export no longer replaces the row element passed to `rowFormatter`, and the xlsx sheet range covers every exported column.
-- The `unique` column calculation counts `false` and `0` and ignores empty cells.
-- The `alphanum` sorter returns a number when one value is a prefix of the other.
-- The smart filter treats `undefined` as empty and `0` as a value.
-- The `traffic` and `star` formatters handle values that are not numbers.
-- `nextDisplayRow` respects its `rowOnly` argument.
+### Fixed Tabulator bugs
+These bugs are in the Tabulator version this fork started from (6.7.1, commit [6a77caf](https://github.com/tabulator-tables/tabulator/commit/6a77caf)) and are fixed here.
 
+| Area | In Tabulator | In this fork |
+| --- | --- | --- |
+| Editing with `selectableRange` | The editor closes as soon as an editable cell is clicked. | The editor stays open, and dragging the fill handle saves an open edit first. |
+| Group calculations with `dataTree` and `dataTreeChildColumnCalcs` | `topCalc` and `bottomCalc` of a group do not change when a tree row is expanded. | They include the child rows of expanded rows. |
+| `smart` filter | Searching `.` (not empty) leaves out `0`, `false` and empty arrays and lists `undefined`. Searching `!` (empty) does the opposite. | `0`, `false` and empty arrays are values, `undefined` is empty. |
+| `alphanum` sorter | The order changes with the order of the data when one value starts with another, such as `A1B` and `A1B2`. | The shorter value always comes first. |
+| `unique` calculation | Empty cells are counted. | `null`, `undefined` and empty strings are not counted, `0` and `false` are. |
+| `traffic` formatter | Text without a number gets a light. | It stays empty. Text that starts with a number, such as `"50%"`, still gets a light. |
+| `star` formatter | Text without a number is labelled `NaN` for screen readers. | It shows no stars and is labelled `0`. |
+| Export with `rowFormatter` | After an export, `row.getElement()` returns the exported row instead of the one in the table. | The table row is left alone. |
+| Xlsx download | The sheet range is one row and one column too large. | The range covers only the exported cells. |
+| `destroy()` during a scroll | Resizing a column and destroying a table with `renderHorizontal:"virtual"` in the middle of a scroll throws an error. | Scroll events that arrive after `destroy()` are ignored. |
+| `nextDisplayRow` (internal) | Skips group headers even when `rowOnly` is not set. | Respects `rowOnly`. |
 
 Setup
 ================================
