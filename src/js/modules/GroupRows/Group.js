@@ -567,6 +567,11 @@ export default class Group{
 	}
 
 	setHeaderTitle(){
+		//no title cell while every column is hidden
+		if(!this.arrowElement.parentNode){
+			return;
+		}
+
 		while(this.arrowElement.nextSibling) this.arrowElement.nextSibling.remove();
 
 		if(typeof this.elementContents === "string"){

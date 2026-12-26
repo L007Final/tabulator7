@@ -217,6 +217,37 @@ describe("Group header columns", () => {
 		expect(headerTexts(groupElements(table)[0])[2]).toBe("65");
 	});
 
+	test("updates values while every column is hidden", async () => {
+		table = await buildTable({
+			groupHeaderColumns: true,
+			groupHeader: (value, count, rows) => document.createTextNode(`${value} ${rows[0].sales}`),
+		}, columns.map(column => ({...column, visible: false})));
+
+		table.getRow(1).update({sales: 15});
+		expect(() => table.modules.groupRows.updatePendingHeaders()).not.toThrow();
+
+		table.showColumn("city");
+
+		expect(headerTexts(groupElements(table)[0])[0]).toBe("North 15");
+	});
+
+	test("does not run a pending update after the table is destroyed", async () => {
+		const calc = jest.fn(() => 1);
+
+		table = await buildTable({groupHeaderColumns: true, groupValues: [["North", "South"]]}, [
+			{title: "City", field: "city"},
+			{title: "Sales", field: "sales", groupHeaderCalc: calc},
+		]);
+
+		table.getRow(1).update({sales: 15});
+		calc.mockClear();
+		table.destroy();
+		table = null;
+		await Promise.resolve();
+
+		expect(calc).not.toHaveBeenCalled();
+	});
+
 	test("ignores a pending update when the table is destroyed or regrouped", async () => {
 		table = await buildTable({groupHeaderColumns: true});
 
@@ -277,6 +308,15 @@ describe("Group header columns", () => {
 
 			await table.getRow(1).getTreeChildren()[0].delete();
 			expect(sales()).toEqual(["10", "25"]);
+		});
+
+		test("counts expanded child rows without the column calcs module", async () => {
+			table = await buildTable({data: treeData(), dataTree: true, dataTreeStartExpanded: true, dataTreeChildColumnCalcs: true, groupHeaderColumns: true});
+
+			delete table.modules.columnCalcs;
+			table.setGroupHeaderColumns(true);
+
+			expect(sales()).toEqual(["1110", "20"]);
 		});
 
 		test("keeps the header and the group calc row in step when a collapsed row is expanded", async () => {

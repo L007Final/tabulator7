@@ -725,9 +725,24 @@ export default class GroupRows extends Module{
 		});
 	}
 
+	headerCalcData(rows){
+		var data = [],
+		includeChildren = this.treeCalcsEnabled();
+
+		rows.forEach((row) => {
+			data.push(row.getData());
+
+			if(includeChildren && row.modules.dataTree?.open){
+				data = data.concat(this.headerCalcData(this.table.modules.dataTree.getFilteredTreeChildren(row)));
+			}
+		});
+
+		return data;
+	}
+
 	generateHeaderRowData(rows){
 		var rowData = {},
-		data = this.table.modExists("columnCalcs") ? this.table.modules.columnCalcs.rowsToData(rows) : rows.map((row) => row.getData());
+		data = this.headerCalcData(rows);
 
 		this.table.columnManager.columnsByIndex.forEach((column) => {
 			var calc = column.definition.groupHeaderCalc,
@@ -822,7 +837,7 @@ export default class GroupRows extends Module{
 		this.pendingHeaders.clear();
 
 		groups.forEach((group) => {
-			if(group.headerRow){
+			if(group.headerRow && !this.table.destroyed){
 				group.updateColumnHeaderContents();
 			}
 		});
