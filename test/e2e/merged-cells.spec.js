@@ -141,5 +141,88 @@ test.describe("Merged cells", () => {
 
 			expect(overflow).toBeLessThanOrEqual(20);
 		});
+
+		for (const renderHorizontal of ["basic", "virtual"]) {
+			test(`can be destroyed in the middle of a scroll with ${renderHorizontal} columns`, async ({ page }) => {
+				const errors = [];
+
+				page.on("pageerror", error => errors.push(error.message));
+
+				await page.evaluate(async (renderHorizontal) => {
+					const holder = () => document.querySelector(".tabulator-tableholder");
+
+					window.testTable.destroy();
+					window.testTable = new Tabulator("#test-table", {
+						renderHorizontal,
+						data: Array.from({ length: 400 }, (_, i) => ({ id: i + 1, region: "North" })),
+						columns: [
+							{ title: "Region", field: "region", width: 100, mergeCells: true },
+							...Array.from({ length: 40 }, (_, i) => ({ title: "C" + i, field: "c" + i, width: 90 })),
+						],
+					});
+
+					await new Promise(resolve => window.testTable.on("tableBuilt", resolve));
+					holder().scrollTop = 3000;
+				}, renderHorizontal);
+
+				await expect(page.locator(".tabulator-merged-pinned-rows .tabulator-row")).toHaveCount(1);
+
+				await page.evaluate(async () => {
+					const holder = document.querySelector(".tabulator-tableholder");
+					const scrolled = new Promise(resolve => holder.addEventListener("scroll", resolve));
+
+					holder.scrollTop = 6000;
+					holder.scrollLeft = 900;
+					window.testTable.destroy();
+					await scrolled;
+				});
+
+				expect(errors).toEqual([]);
+				await expect(page.locator("#test-table")).toBeEmpty();
+			});
+		}
+
+		test("lays merges out again when the columns are replaced after a scroll", async ({ page }) => {
+			await scrollTo(page, 3000);
+			await expect(page.locator(".tabulator-merged-pinned-rows .tabulator-row")).toHaveCount(1);
+
+			await page.evaluate(() => window.testTable.setColumns([
+				{ title: "City", field: "city", width: 100 },
+				{ title: "Region", field: "region", width: 120, mergeCells: true },
+			]));
+
+			await expect(page.locator(".tabulator-merged-pinned-rows")).toHaveCount(0);
+			await expect(cell(page, 0, "region")).toHaveClass(/tabulator-merged(?!-)/);
+
+			await scrollTo(page, 3000);
+			await expect.poll(() => contentAt(page, 200)).toEqual({ text: "North", inView: true });
+		});
+
+		test("keeps an open edit when the columns are replaced after a scroll", async ({ page }) => {
+			const errors = [];
+
+			page.on("pageerror", error => errors.push(error.message));
+
+			await page.evaluate(() => window.testTable.updateColumnDefinition("sales", { editor: "input" }));
+			await scrollTo(page, 3000);
+			await expect(page.locator(".tabulator-merged-pinned-rows .tabulator-row")).toHaveCount(1);
+
+			const id = await page.evaluate(() => {
+				const editing = window.testTable.getRows("visible").filter(row => row.getIndex() !== 1)[5].getCell("sales");
+
+				editing.edit();
+				editing.getElement().querySelector("input").value = "777";
+				window.testTable.setColumns([
+					{ title: "Sales", field: "sales", width: 100 },
+					{ title: "Region", field: "region", width: 120, mergeCells: true },
+				]);
+
+				return editing.getRow().getIndex();
+			});
+
+			expect(errors).toEqual([]);
+			expect(await page.evaluate(id => window.testTable.getRow(id).getData().sales, id)).toBe("777");
+			await expect(cell(page, 0, "region")).toHaveClass(/tabulator-merged(?!-)/);
+		});
 	});
 });

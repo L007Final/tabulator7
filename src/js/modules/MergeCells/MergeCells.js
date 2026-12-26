@@ -628,7 +628,8 @@ export default class MergeCells extends Module{
 		released;
 
 		if(first){
-			merges = Array.from(this.rowSpanMerges(first)).filter(merge => merge.row !== first);
+			//rows still hold the cells of the old columns until they are rebuilt after setColumns
+			merges = Array.from(this.rowSpanMerges(first)).filter(merge => merge.row !== first && (!merge.row.initialized || this.anchorCell(merge)));
 		}
 
 		released = this.releasePinnedRows(merges.map(merge => merge.row));

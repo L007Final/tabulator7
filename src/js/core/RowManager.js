@@ -128,6 +128,11 @@ export default class RowManager extends CoreFeature{
 			leftDir = this.scrollLeft > left,
 			top = this.element.scrollTop,
 			topDir = this.scrollTop > top;
+
+			//a scroll started before the table was destroyed is reported afterwards
+			if(this.table.destroyed){
+				return;
+			}
 			
 			//handle horizontal scrolling
 			if(this.scrollLeft != left){
