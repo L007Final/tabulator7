@@ -250,4 +250,19 @@ describe("Format module - formatters with non numeric values", () => {
         expect(cellEl.querySelectorAll('polygon[fill="#FFEA00"]').length).toBe(0);
         expect(cellEl.getAttribute("aria-label")).toBe("0");
     });
+
+    it.each([["50%", 5], ["3 stars", 3], ["4.5/5", 4]])("traffic and star formatters read the leading number of %s", async (value, stars) => {
+        await buildTable(
+            [
+                { title: "Level", field: "level", formatter: "traffic" },
+                { title: "Rating", field: "rating", formatter: "star" },
+            ],
+            [{ id: 1, level: value, rating: value }]
+        );
+
+        const row = tabulator.getRows()[0];
+
+        expect(row.getCell("level").getElement().querySelector(".tabulator-traffic-light")).not.toBeNull();
+        expect(row.getCell("rating").getElement().querySelectorAll('polygon[fill="#FFEA00"]').length).toBe(stars);
+    });
 });
