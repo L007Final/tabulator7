@@ -148,7 +148,7 @@ export default class ColumnCalcs extends Module{
 	}
 	
 	recalcActiveRowsRefresh(){
-		if(this.table.options.groupBy && this.table.options.dataTreeStartExpanded && this.table.options.dataTree){
+		if(this.table.options.groupBy && this.table.options.dataTree && (this.table.options.dataTreeStartExpanded || this.table.options.dataTreeChildColumnCalcs)){
 			this.recalcAll();
 		}else{
 			this.recalcActiveRows();

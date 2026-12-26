@@ -524,7 +524,7 @@ export default class Group{
 		}
 
 		if(this.groupManager.columnHeadersEnabled()){
-			this.generateColumnHeaderContents(data);
+			this.generateColumnHeaderContents(rows);
 			return;
 		}
 
@@ -539,12 +539,12 @@ export default class Group{
 		this.element.insertBefore(this.arrowElement, this.element.firstChild);
 	}
 
-	generateColumnHeaderContents(data){
+	generateColumnHeaderContents(rows){
 		var titleColumn = this.groupManager.headerTitleColumn();
 
 		this.element.classList.add("tabulator-group-columns");
 
-		this.headerRow = this.groupManager.generateHeaderRow(data);
+		this.headerRow = this.groupManager.generateHeaderRow(rows);
 
 		this.headerRow.cells.forEach((cell) => {
 			var element = cell.getElement();
@@ -554,17 +554,39 @@ export default class Group{
 
 				while(element.firstChild) element.removeChild(element.firstChild);
 
-				if(typeof this.elementContents === "string"){
-					element.innerHTML = this.elementContents;
-				}else{
-					element.appendChild(this.elementContents);
-				}
-
-				element.insertBefore(this.arrowElement, element.firstChild);
+				element.appendChild(this.arrowElement);
+				this.setHeaderTitle();
 			}
 
 			this.element.appendChild(element);
 		});
+
+		if(this.element.parentNode){
+			this.headerRow.rendered();
+		}
+	}
+
+	setHeaderTitle(){
+		while(this.arrowElement.nextSibling) this.arrowElement.nextSibling.remove();
+
+		if(typeof this.elementContents === "string"){
+			this.arrowElement.insertAdjacentHTML("afterend", this.elementContents);
+		}else{
+			this.arrowElement.parentNode.appendChild(this.elementContents);
+		}
+	}
+
+	//elements are kept in place as removing the toggle between mousedown and mouseup would lose the click
+	updateColumnHeaderContents(){
+		var rows = this.getRows(false, true),
+		contents = this.generator(this.key, this.getRowCount(), rows.map((row) => row.getData()), this.getComponent());
+
+		if(typeof contents !== "string" || contents !== this.elementContents){
+			this.elementContents = contents;
+			this.setHeaderTitle();
+		}
+
+		this.groupManager.updateHeaderRow(this.headerRow, rows);
 
 		if(this.element.parentNode){
 			this.headerRow.rendered();

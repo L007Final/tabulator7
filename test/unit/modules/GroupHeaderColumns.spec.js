@@ -138,12 +138,180 @@ describe("Group header columns", () => {
 	test("updates the totals of every parent group when a value changes", async () => {
 		table = await buildTable({groupBy: ["region", "city"], groupHeaderColumns: true});
 
-		table.getRow(1).update({sales: 15});
+		await table.getRow(1).update({sales: 15});
 
 		const [north, leeds] = groupElements(table);
 
 		expect(headerTexts(north)[2]).toBe("65");
 		expect(headerTexts(leeds)[2]).toBe("35");
+	});
+
+	test("keeps the toggle and cells in place when a value changes", async () => {
+		table = await buildTable({groupHeaderColumns: true});
+
+		const [north] = groupElements(table);
+		const cells = headerCells(north);
+		const toggle = north.querySelector(".tabulator-group-toggle");
+		const observer = new MutationObserver(() => {});
+
+		observer.observe(north, {childList: true, subtree: true});
+		await table.getRow(1).update({sales: 15});
+
+		const removedNodes = observer.takeRecords().flatMap(record => Array.from(record.removedNodes));
+
+		observer.disconnect();
+
+		expect(removedNodes).not.toContain(toggle);
+		expect(headerCells(north)).toEqual(cells);
+		expect(headerTexts(north)).toEqual(["North(3 items)", "", "65", "2"]);
+	});
+
+	test("updates a title built from the group data when a value changes", async () => {
+		table = await buildTable({groupHeaderColumns: true, groupHeader: (value, count, rows) => `${value} <b>${rows[0].sales}</b>`});
+
+		await table.getRow(1).update({sales: 15});
+
+		const [title] = headerCells(groupElements(table)[0]);
+
+		expect(title.textContent).toBe("North 15");
+		expect(title.firstChild.classList.contains("tabulator-group-toggle")).toBe(true);
+	});
+
+	test("keeps the calc formatter when a value changes", async () => {
+		table = await buildTable({groupHeaderColumns: true}, [
+			{title: "City", field: "city"},
+			{title: "Sales", field: "sales", formatter: () => "cell", groupHeaderCalc: "sum", groupHeaderCalcFormatter: (cell) => cell.getValue() + " total"},
+		]);
+
+		await table.getRow(1).update({sales: 15});
+
+		expect(headerTexts(groupElements(table)[0])[1]).toBe("65 total");
+	});
+
+	test("recalculates each header once when many rows are updated", async () => {
+		const calc = jest.fn(values => values.reduce((sum, value) => sum + value, 0));
+
+		table = await buildTable({groupBy: ["region", "city"], groupHeaderColumns: true}, [
+			{title: "City", field: "city"},
+			{title: "Sales", field: "sales", groupHeaderCalc: calc},
+			{title: "Orders", field: "orders"},
+		]);
+
+		calc.mockClear();
+		await table.updateData(data.map(row => ({id: row.id, sales: 1, orders: 9})));
+
+		expect(calc).toHaveBeenCalledTimes(5);
+		expect(groupElements(table).map(group => headerTexts(group)[1])).toEqual(["3", "2", "1", "1", "1"]);
+	});
+
+	test("updates the headers while redraws are blocked", async () => {
+		table = await buildTable({groupHeaderColumns: true});
+
+		table.blockRedraw();
+		await table.updateData([{id: 1, sales: 15}]);
+
+		expect(headerTexts(groupElements(table)[0])[2]).toBe("65");
+
+		table.restoreRedraw();
+
+		expect(headerTexts(groupElements(table)[0])[2]).toBe("65");
+	});
+
+	test("ignores a pending update when the table is destroyed or regrouped", async () => {
+		table = await buildTable({groupHeaderColumns: true});
+
+		table.getRow(1).update({sales: 15});
+		table.setGroupBy("city");
+		await Promise.resolve();
+
+		expect(headerTexts(groupElements(table)[0])).toEqual(["Leeds(2 items)", "", "35", "1.5"]);
+
+		table.getRow(1).update({sales: 25});
+		table.destroy();
+		await Promise.resolve();
+		table = null;
+	});
+
+	describe("with data tree rows", () => {
+		const treeData = () => [
+			{id: 1, region: "North", city: "Leeds", sales: 10, orders: 1, _children: [
+				{id: 10, region: "North", city: "Leeds", sales: 100, orders: 1, _children: [{id: 11, region: "North", city: "Leeds", sales: 1000, orders: 1}]},
+			]},
+			{id: 2, region: "South", city: "Bath", sales: 20, orders: 1},
+		];
+
+		const sales = () => groupElements(table).map(group => headerTexts(group)[2]);
+
+		test("leaves child rows out by default", async () => {
+			table = await buildTable({data: treeData(), dataTree: true, dataTreeStartExpanded: true, groupHeaderColumns: true});
+
+			expect(sales()).toEqual(["10", "20"]);
+		});
+
+		test("counts expanded child rows with dataTreeChildColumnCalcs", async () => {
+			table = await buildTable({data: treeData(), dataTree: true, dataTreeStartExpanded: true, dataTreeChildColumnCalcs: true, groupHeaderColumns: true});
+
+			expect(sales()).toEqual(["1110", "20"]);
+			expect(headerTexts(groupElements(table)[0])[0]).toBe("North(1 item)");
+
+			const child = table.getRow(1).getTreeChildren()[0];
+
+			await child.update({sales: 200});
+			expect(sales()).toEqual(["1210", "20"]);
+
+			child.treeCollapse();
+			await Promise.resolve();
+			expect(sales()).toEqual(["210", "20"]);
+
+			table.getRow(1).treeCollapse();
+			await Promise.resolve();
+			expect(sales()).toEqual(["10", "20"]);
+
+			table.getRow(1).treeExpand();
+			await Promise.resolve();
+			expect(sales()).toEqual(["210", "20"]);
+
+			table.getRow(2).addTreeChild({id: 20, region: "South", city: "Bath", sales: 5, orders: 1});
+			await Promise.resolve();
+			expect(sales()).toEqual(["210", "25"]);
+
+			await table.getRow(1).getTreeChildren()[0].delete();
+			expect(sales()).toEqual(["10", "25"]);
+		});
+
+		test("keeps the header and the group calc row in step when a collapsed row is expanded", async () => {
+			table = await buildTable({data: treeData(), dataTree: true, dataTreeChildColumnCalcs: true, groupHeaderColumns: true}, [
+				{title: "City", field: "city"},
+				{title: "Region", field: "region"},
+				{title: "Sales", field: "sales", groupHeaderCalc: "sum", bottomCalc: "sum"},
+			]);
+
+			const calcRows = () => Array.from(table.element.querySelectorAll('.tabulator-calcs [tabulator-field="sales"]')).map(cell => cell.textContent);
+
+			expect(sales()).toEqual(["10", "20"]);
+
+			table.getRow(1).treeExpand();
+			await Promise.resolve();
+
+			expect(sales()).toEqual(["110", "20"]);
+			expect(calcRows()).toEqual(["110", "20"]);
+		});
+	});
+
+	test("rebuilds the header cells when the columns are replaced", async () => {
+		table = await buildTable({groupBy: ["region", "city"], groupHeaderColumns: true});
+
+		table.setColumns([
+			{title: "Orders", field: "orders", width: 70},
+			{title: "City", field: "city", width: 130},
+			{title: "Sales", field: "sales", width: 60, groupHeaderCalc: "max"},
+		]);
+
+		const [north, leeds] = groupElements(table);
+
+		expect(headerTexts(north)).toEqual(["North(3 items)", "", "30"]);
+		expect(headerTexts(leeds)).toEqual(["Leeds(2 items)", "", "20"]);
+		expect(headerCells(north).map(cell => cell.style.width)).toEqual(["70px", "130px", "60px"]);
 	});
 
 	test("rebuilds the header cells when a column moves", async () => {
@@ -172,7 +340,7 @@ describe("Group header columns", () => {
 	test("refreshes totals when the group header function returns an empty string", async () => {
 		table = await buildTable({groupHeaderColumns: true, groupHeader: () => ""});
 
-		table.getRow(1).update({sales: 15});
+		await table.getRow(1).update({sales: 15});
 
 		expect(headerTexts(groupElements(table)[0])[2]).toBe("65");
 	});
@@ -190,7 +358,7 @@ describe("Group header columns", () => {
 
 		expect(rendered).toEqual([60, 40]);
 
-		table.getRow(4).update({sales: 45});
+		await table.getRow(4).update({sales: 45});
 
 		expect(rendered).toEqual([60, 40, 45]);
 	});

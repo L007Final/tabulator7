@@ -24,6 +24,7 @@ export default class GroupRows extends Module{
 
 		this.blockRedraw = false;
 		this.genColumn = false;
+		this.pendingHeaders = new Set();
 		
 		//register table options
 		this.registerTableOption("groupBy", false); //enable table grouping and set field to group by
@@ -84,7 +85,9 @@ export default class GroupRows extends Module{
 			this.subscribe("render-virtual-fill", this.virtualRenderFill.bind(this));
 			this.subscribe("table-layout", this.virtualRenderFill.bind(this));
 
-			this.subscribe("cell-value-changed", this.refreshRowGroupHeaders.bind(this));
+			this.subscribe("cell-value-changed", this.queueRowGroupHeaders.bind(this));
+			this.subscribe("data-refreshed", this.queueTreeGroupHeaders.bind(this));
+			this.subscribe("columns-loaded", this.refreshGroupHeaders.bind(this));
 			this.subscribe("column-moved", this.refreshGroupHeaders.bind(this));
 			this.subscribe("column-add", this.refreshGroupHeaders.bind(this));
 			this.subscribe("column-deleted", this.refreshGroupHeaders.bind(this));
@@ -646,7 +649,7 @@ export default class GroupRows extends Module{
 		return this.table.columnManager.columnsByIndex.find((col) => col.visible && col !== this.table.columnManager.rowHeader);
 	}
 
-	generateHeaderRow(data){
+	generateHeaderRow(rows){
 		var row;
 
 		if(!this.genColumn){
@@ -657,7 +660,7 @@ export default class GroupRows extends Module{
 			this.table.modules.mutator.disable();
 		}
 
-		row = new Row(this.generateHeaderRowData(data), this, "calc");
+		row = new Row(this.generateHeaderRowData(rows), this, "calc");
 
 		if(this.table.modExists("mutator")){
 			this.table.modules.mutator.enable();
@@ -666,18 +669,7 @@ export default class GroupRows extends Module{
 		row.cells = this.table.columnManager.columnsByIndex.map((column) => {
 			var cell;
 
-			this.genColumn.setField(column.getField());
-			this.genColumn.hozAlign = column.hozAlign;
-			this.genColumn.vertAlign = column.vertAlign;
-
-			if(this.table.modExists("format")){
-				this.genColumn.modules.format = {
-					formatter: this.table.modules.format.lookupFormatter(column.definition.groupHeaderCalcFormatter || "plaintext"),
-					params: column.definition.groupHeaderCalcFormatterParams || {},
-				};
-			}
-
-			this.genColumn.definition.cssClass = column.definition.cssClass;
+			this.setGenColumn(column);
 
 			cell = new Cell(this.genColumn, row);
 			cell.getElement();
@@ -700,8 +692,42 @@ export default class GroupRows extends Module{
 		return row;
 	}
 
-	generateHeaderRowData(data){
-		var rowData = {};
+	setGenColumn(column){
+		this.genColumn.setField(column.getField());
+		this.genColumn.hozAlign = column.hozAlign;
+		this.genColumn.vertAlign = column.vertAlign;
+
+		if(this.table.modExists("format")){
+			this.genColumn.modules.format = {
+				formatter: this.table.modules.format.lookupFormatter(column.definition.groupHeaderCalcFormatter || "plaintext"),
+				params: column.definition.groupHeaderCalcFormatterParams || {},
+			};
+		}
+
+		this.genColumn.definition.cssClass = column.definition.cssClass;
+	}
+
+	updateHeaderRow(row, rows){
+		var titleColumn = this.headerTitleColumn();
+
+		row.data = this.generateHeaderRowData(rows);
+
+		row.cells.forEach((cell) => {
+			var column = cell.column;
+
+			if(column !== titleColumn){
+				this.setGenColumn(column);
+
+				cell.column = this.genColumn;
+				cell.setValueActual(this.genColumn.getFieldValue(row.data));
+				cell.column = column;
+			}
+		});
+	}
+
+	generateHeaderRowData(rows){
+		var rowData = {},
+		data = this.table.modExists("columnCalcs") ? this.table.modules.columnCalcs.rowsToData(rows) : rows.map((row) => row.getData());
 
 		this.table.columnManager.columnsByIndex.forEach((column) => {
 			var calc = column.definition.groupHeaderCalc,
@@ -747,20 +773,59 @@ export default class GroupRows extends Module{
 		}
 	}
 
-	refreshRowGroupHeaders(cell){
-		var group;
+	queueRowGroupHeaders(cell){
+		var row = cell.row,
+		group;
 
-		if(this.table.options.groupBy && this.columnHeadersEnabled() && cell.row.type === "row"){
-			group = this.getRowGroup(cell.row);
+		if(this.table.options.groupBy && this.columnHeadersEnabled() && row.type === "row"){
+			if(this.treeCalcsEnabled()){
+				row = this.table.modules.dataTree.getTreeParentRoot(row);
+			}
+
+			group = row.modules.group;
 
 			while(group){
-				if(group.headerRow){
-					group.generateGroupHeaderContents();
-				}
-
+				this.queueHeader(group);
 				group = group.parent;
 			}
 		}
+	}
+
+	queueTreeGroupHeaders(){
+		var queue = (groups) => {
+			groups.forEach((group) => {
+				this.queueHeader(group);
+				queue(group.groupList);
+			});
+		};
+
+		if(this.table.options.groupBy && this.columnHeadersEnabled() && this.treeCalcsEnabled()){
+			queue(this.groupList);
+		}
+	}
+
+	treeCalcsEnabled(){
+		return this.table.options.dataTree && this.table.options.dataTreeChildColumnCalcs && this.table.modExists("dataTree");
+	}
+
+	queueHeader(group){
+		if(!this.pendingHeaders.size){
+			queueMicrotask(this.updatePendingHeaders.bind(this));
+		}
+
+		this.pendingHeaders.add(group);
+	}
+
+	updatePendingHeaders(){
+		var groups = Array.from(this.pendingHeaders);
+
+		this.pendingHeaders.clear();
+
+		groups.forEach((group) => {
+			if(group.headerRow){
+				group.updateColumnHeaderContents();
+			}
+		});
 	}
 
 	//dummy function to handle being mock column manager
