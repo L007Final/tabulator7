@@ -225,4 +225,69 @@ test.describe("Merged cells", () => {
 			await expect(cell(page, 0, "region")).toHaveClass(/tabulator-merged(?!-)/);
 		});
 	});
+
+	test.describe("over rows of different heights", () => {
+		test.beforeEach(async ({ page }) => {
+			await page.evaluate(() => {
+				window.testTable.destroy();
+				window.testTable = new Tabulator("#test-table", {
+					height: 300,
+					data: Array.from({ length: 90 }, (_, i) => ({
+						id: i + 1,
+						region: "Region " + Math.floor(i / 3),
+						note: "Call before delivery. ".repeat(5 - (i % 3) * 2),
+					})),
+					columns: [
+						{ title: "ID", field: "id", width: 60 },
+						{ title: "Region", field: "region", width: 120, mergeCells: true },
+						{ title: "Note", field: "note", width: 160, formatter: "textarea" },
+					],
+				});
+			});
+			await page.waitForSelector(".tabulator-merged");
+		});
+
+		for (const step of [16, 410]) {
+			test(`keeps every value in its own rows when scrolled by ${step}`, async ({ page }) => {
+				const wrong = await page.evaluate(async (step) => {
+					const holder = document.querySelector(".tabulator-tableholder");
+					const wrong = [];
+
+					for (let top = 0; top < 4000; top += step) {
+						holder.scrollTop = top;
+						await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+
+						const view = holder.getBoundingClientRect();
+
+						window.testTable.getRows("visible").forEach((row) => {
+							const box = row.getElement().getBoundingClientRect();
+							const from = Math.max(box.top, view.top);
+							const to = Math.min(box.bottom, view.top + holder.clientHeight);
+
+							if (row.getElement().closest(".tabulator-merged-pinned-rows") || to - from < 10) {
+								return;
+							}
+
+							[from + 3, to - 3].forEach((y) => {
+								const cell = document.elementFromPoint(view.left + 100, y).closest(".tabulator-cell");
+								const range = document.createRange();
+
+								range.selectNodeContents(cell || holder);
+
+								const text = range.getBoundingClientRect();
+
+								if (cell?.textContent !== row.getData().region || (to - from >= 24 && (text.top < view.top || text.bottom > view.bottom))) {
+									wrong.push([top, row.getIndex(), cell?.textContent]);
+								}
+							});
+						});
+					}
+
+					return wrong;
+				}, step);
+
+				expect(wrong).toEqual([]);
+			});
+		}
+	});
 });
