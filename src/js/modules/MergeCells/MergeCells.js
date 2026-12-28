@@ -523,7 +523,8 @@ export default class MergeCells extends Module{
 				});
 			}
 
-			height = Math.max(height, cell.height);
+			//a pinned merge can have less room left than the height of its first row
+			height = this.pinnedMerges.has(merge) ? height || cell.height : Math.max(height, cell.height);
 
 			cell.element.style.height = height + "px";
 			cell.element.style.marginBottom = height > cell.height ? (cell.height - height) + "px" : "";
@@ -753,13 +754,14 @@ export default class MergeCells extends Module{
 
 		merges.forEach((merge) => {
 			var cell = this.anchorCell(merge),
-			start, spare, above, below, style;
+			start, total, spare, above, below, style;
 
 			if(cell && cell.element){
 				start = merge.row.element.offsetTop;
-				spare = parseFloat(cell.element.style.height) - cell.height;
+				total = parseFloat(cell.element.style.height);
+				spare = Math.max(total - this.contentHeight(merge, cell), 0);
 				above = Math.min(Math.max(top - start, 0), spare);
-				below = Math.min(Math.max(start + spare + cell.height - bottom, 0), spare - above);
+				below = Math.min(Math.max(start + total - bottom, 0), spare - above);
 
 				if(above > 0 || below > 0){
 					style = window.getComputedStyle(cell.element);
@@ -772,6 +774,21 @@ export default class MergeCells extends Module{
 				}
 			}
 		});
+	}
+
+	//the first row can be taller than the value it holds, which would push the value out of a shorter last row
+	contentHeight(merge, cell){
+		var range, style;
+
+		if(!(merge.rows[merge.rows.length - 1].height < cell.height)){
+			return cell.height;
+		}
+
+		range = document.createRange();
+		range.selectNodeContents(cell.element);
+		style = window.getComputedStyle(cell.element);
+
+		return Math.min(cell.height, range.getBoundingClientRect().height + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth));
 	}
 
 	rowAtOffset(rows, offset){

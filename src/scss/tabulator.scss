@@ -931,6 +931,7 @@ $rangeHeaderTextHighlightBackground: #000000 !default; //header text color when 
 		
 		&.tabulator-merged-pinned{
 			visibility: visible;
+			vertical-align: top;
 		}
 		
 		&.tabulator-frozen{
