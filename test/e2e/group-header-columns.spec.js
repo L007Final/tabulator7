@@ -36,6 +36,21 @@ test.describe("Group header columns", () => {
 		expect((await group(page, 0).locator('.tabulator-cell[tabulator-field="q1"]').boundingBox()).x).toBeLessThan(before.x + before.width);
 	});
 
+	test("hides the cells scrolled behind the frozen title while hovered", async ({ page }) => {
+		const title = group(page, 0).locator(".tabulator-group-title");
+
+		await title.hover();
+
+		const before = await title.screenshot();
+
+		await page.locator(".tabulator-tableholder").evaluate((holder) => {
+			holder.scrollLeft = 200;
+		});
+		await expect.poll(async () => (await group(page, 0).locator('.tabulator-cell[tabulator-field="q1"]').boundingBox()).x).toBeLessThan(100);
+
+		expect((await title.screenshot()).equals(before)).toBe(true);
+	});
+
 	test("collapses the group from the arrow in the title cell", async ({ page }) => {
 		await group(page, 0).locator(".tabulator-group-toggle").click();
 

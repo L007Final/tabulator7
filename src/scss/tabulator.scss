@@ -1171,6 +1171,19 @@ $rangeHeaderTextHighlightBackground: #000000 !default; //header text color when 
 				cursor:pointer;
 				background-color:rgba(0,0,0,.1);
 			}
+
+			//the hover color is translucent, so back it to keep scrolled cells from showing through
+			&.tabulator-group-columns:hover .tabulator-frozen{
+				background-image:linear-gradient($rowBackgroundColor, $rowBackgroundColor), linear-gradient($backgroundColor, $backgroundColor);
+
+				&::before{
+					content:"";
+					position:absolute;
+					inset:0;
+					z-index:-1;
+					background-color:inherit;
+				}
+			}
 		}
 		
 		&.tabulator-group-visible{
